@@ -8,7 +8,9 @@ ElevenLabs Realtime client, the MIT fcitx5 addon, the injection router, the
 recording spool and `retry-last`, `scribe doctor`, the systemd unit, the Omarchy
 adapter, key onboarding and backend removal/restore are implemented and
 tested. A Phase B bar-widget preview and its daemon state channel are also
-present. Packaging, the three-user onboarding report and the full Phase B
+present. The upstream appetite question is open in
+[Omarchy discussion #22754](https://github.com/omacom/omarchy/discussions/22754);
+packaging, the three-user onboarding report and the full Phase B
 actions/settings/history are next. The direction and MVP are in
 [docs/ideas/scribe.md](docs/ideas/scribe.md); the implementation plan and task
 list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
