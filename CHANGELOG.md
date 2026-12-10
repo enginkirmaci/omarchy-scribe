@@ -1,0 +1,33 @@
+# Changelog
+
+## 0.1.0 — 2026-12-10
+
+Phase A, the invisible core:
+
+- PipeWire capture at 16 kHz mono with a spooled WAV, 2 s pre-roll, bounded
+  stop and a maximum session length.
+- ElevenLabs Scribe Realtime streaming with partial and committed transcripts,
+  plus batch transcription and the `scribe transcribe` debugging command.
+- An MIT fcitx5 addon and a D-Bus commit client for live preedit and committed
+  text, with a focus guard and a paste path through
+  `omarchy-clipboard-paste-text --universal`.
+- A daemon and a local JSON-lines control socket: `toggle`, `start`, `stop`,
+  `status [--json]` and `quit`, with coordinated start/stop and failure paths.
+- `scribe retry-last` and the recording spool: failed takes are kept, retry is
+  batch, idempotent, and never loses text when the paste fails.
+- OSD cards, generated tones and notifications, including a retry action.
+- `scribe doctor` with stable `ok`/`warn`/`fail` checks and hints.
+- A systemd user unit, the Omarchy adapter, local install/uninstall, key
+  onboarding with cost and privacy disclosure, and backend restore on removal.
+  The local adapter finds the `scribe` beside it when `~/.local/bin` is not on
+  the session's `PATH`.
+- A Phase B preview bar widget (`scribe.panel`) with a versioned daemon state
+  push, an on-load/15 s status fallback, English/Danish/Arabic catalogs and
+  plain-text last-transcript tooltip, with light/dark state renders and
+  English/Danish/Arabic tooltip renders (`tools/look-panel`,
+  `tools/look-panel-tooltip`, `tools/lint-panel`). Checked on the live bar; a
+  toggle reached the widget in 23 ms in the isolated push test.
+- CI for the Rust tests, clippy/rustfmt and the compile-only fcitx5 addon; the
+  live API smoke test is opt-in.
+
+The Phase B actions/settings/history and packaging are not in this release.
