@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-11
+
+- `--panel` now moves `scribe.panel` to the right section after enabling it.
+  Enabling a plugin can add it to the default section, and `bar put` leaves an
+  existing widget where it is; re-runs now end on the right too.
+
 ## 0.1.2 — 2026-12-11
 
 - The `--panel` install now enables `scribe.panel` and puts it on the right of

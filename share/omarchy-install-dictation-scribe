@@ -402,11 +402,15 @@ if [[ -n $panel_source ]]; then
             warn "the bar widget is installed but disabled; enable it with: omarchy plugin enable scribe.panel"
             return
         fi
+        # `put` registers the widget; `move` is what guarantees the section,
+        # including when enabling the plugin already added it elsewhere.
+        OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+            omarchy bar put scribe.panel --section right >/dev/null 2>&1 || true
         if OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
-            omarchy bar put scribe.panel --section right >/dev/null 2>&1; then
-            say "Bar widget enabled and placed on the right."
+            omarchy bar move scribe.panel --section right >/dev/null 2>&1; then
+            say "Bar widget enabled on the right."
         else
-            warn "the bar widget is enabled but not placed; run: omarchy bar put scribe.panel --section right"
+            warn "the bar widget is enabled but not placed; run: omarchy bar move scribe.panel --section right"
         fi
     }
 

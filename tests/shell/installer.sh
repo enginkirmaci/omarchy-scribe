@@ -402,6 +402,7 @@ assert_file_contains '"id": "scribe.panel"' "$home/.config/omarchy/plugins/scrib
 [[ -f $home/.config/omarchy/plugins/scribe.panel/i18n/en.json ]] || fail "the panel translations must be installed"
 assert_contains "plugin enable scribe.panel" "$omarchy_log" "an explicit panel install must enable the plugin"
 assert_contains "bar put scribe.panel --section right" "$omarchy_log" "an explicit panel install must place the widget"
+assert_contains "bar move scribe.panel --section right" "$omarchy_log" "an explicit panel install must move it to the right section"
 pass "explicit --panel installs the bar widget into the user's plugin directory"
 
 printf 'all installer tests passed\n'

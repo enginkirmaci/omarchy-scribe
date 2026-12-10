@@ -75,7 +75,7 @@ scribe doctor
 Once the upstream menu rows land (T22), the same installer is reachable as
 `Setup › Defaults › Dictation › Scribe`, and `Remove › Dictation › Scribe` runs
 the removal helper. The
-[v0.1.2 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.2)
+[v0.1.3 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.3)
 is on the releases page; the omarchy-pkgs recipe is prepared in
 `packaging/omarchy-pkgs/` and is not in the repositories yet. Until it lands,
 use the local preview below.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "scribe.panel",
   "name": "Scribe",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": "Scribe contributors",
   "description": "Dictation state and the last transcript",
   "kinds": [
