@@ -622,7 +622,7 @@ cannot be loaded in CI); the live API smoke test is opt-in with
    `omarchy-scribe`, backend id `scribe`, adapter
    `omarchy-dictation-scribe`. The alternative candidates in the idea
    (`söylə`, `dikte`, `vox`) were not needed; the binary name is the backend
-   id. Shipped in 0.1.2.
+   id. Shipped in 0.1.3.
 2. **Licence — decided: MIT.** The project, the addon and the package metadata
    are MIT, matching Omarchy. `LICENSE` is in the repository now; T05 keeps
    `Cargo.toml` in sync and T23 ships the file in the package.
@@ -670,7 +670,7 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 
 | Date | Gate / decision | Outcome | Evidence |
 |---|---|---|---|
-| 2026-12-11 | Name and binary `scribe` | Final | Shipped in 0.1.2; package PR #5409 |
+| 2026-12-11 | Name and binary `scribe` | Final | Shipped in 0.1.3; package PR #5409 |
 | 2026-12-10 | OSD via `omarchy osd` in Phase A | Accepted | Finding 1 |
 | 2026-12-10 | Licence MIT for the project, addon and package | Accepted (user) | This turn |
 | 2026-12-10 | Live via the fcitx5 addon; `auto` pastes when it cannot reach | Accepted (user) | Findings 10–11 |

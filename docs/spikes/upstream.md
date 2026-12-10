@@ -36,7 +36,7 @@ public description, and the spec is shared privately with a maintainer who asks
 for it. Gate 4 is waiting for an answer; the seven-day mark is 2026-12-17.
 
 **Update 2026-12-11:** the repository is public
-(<https://github.com/enginkirmaci/omarchy-scribe>) and v0.1.2 is released, so
+(<https://github.com/enginkirmaci/omarchy-scribe>) and v0.1.3 is released, so
 the posted body below is kept as posted; its "private repository" line no
 longer describes the project.
 
@@ -130,11 +130,11 @@ The owner asked for the release and upstream work to go ahead even though Gate
 4 has no answer, so the project is public and both upstream pieces exist:
 
 - Repository: <https://github.com/enginkirmaci/omarchy-scribe> (MIT).
-- Release: <https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.2>.
+- Release: <https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.3>.
   The tarball is reproducible, its `SHA256SUMS` verifies from the download
   directory, and 0.1.0 is marked superseded because of the realtime stop fix.
 - omarchy-pkgs package PR:
-  <https://github.com/omacom/omarchy-pkgs/pull/5409>. It adds the 0.1.2 recipe
+  <https://github.com/omacom/omarchy-pkgs/pull/5409>. It adds the 0.1.3 recipe
   and the `release/owners.json` entry; the recipe built from the published
   tarball and was installed and removed in a clean Arch container.
 - Omarchy menu PR, opened **as a draft**:
