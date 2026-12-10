@@ -75,7 +75,7 @@ scribe doctor
 Once the upstream menu rows land (T22), the same installer is reachable as
 `Setup › Defaults › Dictation › Scribe`, and `Remove › Dictation › Scribe` runs
 the removal helper. The
-[v0.1.1 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.1)
+[v0.1.2 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.2)
 is on the releases page; the omarchy-pkgs recipe is prepared in
 `packaging/omarchy-pkgs/` and is not in the repositories yet. Until it lands,
 use the local preview below.
@@ -126,11 +126,13 @@ restarts fcitx5 once and re-probes; if it is still absent, it leaves `auto` in
 place and says that live needs the addon.
 
 At the end, an interactive run asks whether to install the bar widget. Pass
-`--panel` to install it without asking, or `--no-panel` to skip it. The
-widget is copied to `~/.config/omarchy/plugins/scribe.panel/`; after accepting,
-add it to the bar with:
+`--panel` to install it without asking, or `--no-panel` to skip it. The widget
+is copied to `~/.config/omarchy/plugins/scribe.panel/`, enabled, and placed on
+the right side of the bar. If the shell is not running, those last two steps
+fail; run them when it is:
 
 ```bash
+omarchy plugin enable scribe.panel
 omarchy bar put scribe.panel --section right
 ```
 

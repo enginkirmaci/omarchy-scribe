@@ -119,6 +119,12 @@ cat >"$fake_bin/omarchy-i18n" <<'SCRIPT'
 printf 'Toggle dictation with Alt + Space.\n'
 SCRIPT
 
+cat >"$fake_bin/omarchy" <<'SCRIPT'
+#!/bin/bash
+printf '%s\n' "$*" >>"${SCRIBE_FAKE_OMARCHY_LOG:?}"
+exit 0
+SCRIPT
+
 cat >"$fake_bin/hyprctl" <<'SCRIPT'
 #!/bin/bash
 if [[ $* == "-j binds" ]]; then
@@ -143,6 +149,7 @@ busctl_log="$work/busctl.log"
 backend_log="$work/backend.log"
 hyprctl_log="$work/hyprctl.log"
 notify_log="$work/notify.log"
+omarchy_log="$work/omarchy.log"
 out="$work/out"
 err="$work/err"
 
@@ -161,6 +168,7 @@ reset_logs() {
     : >"$backend_log"
     : >"$hyprctl_log"
     : >"$notify_log"
+    : >"$omarchy_log"
     : >"$out"
     : >"$err"
 }
@@ -194,6 +202,7 @@ run_installer() {
         SCRIBE_FAKE_BACKEND_LOG="$backend_log"
         SCRIBE_FAKE_HYPRCTL_LOG="$hyprctl_log"
         SCRIBE_FAKE_NOTIFY_LOG="$notify_log"
+        SCRIBE_FAKE_OMARCHY_LOG="$omarchy_log"
         SCRIBE_FAKE_DICTATION_FILE="$backend_file"
         SCRIBE_FAKE_FCITX_MARKER="$work/fcitx-restarted"
         SCRIBE_FAKE_ADDON="$addon"
@@ -391,6 +400,8 @@ run_installer --panel --yes
 assert_file_contains '"id": "scribe.panel"' "$home/.config/omarchy/plugins/scribe.panel/manifest.json" "the panel manifest must be installed"
 [[ -f $home/.config/omarchy/plugins/scribe.panel/BarWidget.qml ]] || fail "the panel QML must be installed"
 [[ -f $home/.config/omarchy/plugins/scribe.panel/i18n/en.json ]] || fail "the panel translations must be installed"
+assert_contains "plugin enable scribe.panel" "$omarchy_log" "an explicit panel install must enable the plugin"
+assert_contains "bar put scribe.panel --section right" "$omarchy_log" "an explicit panel install must place the widget"
 pass "explicit --panel installs the bar widget into the user's plugin directory"
 
 printf 'all installer tests passed\n'

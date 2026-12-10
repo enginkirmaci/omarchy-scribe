@@ -392,8 +392,29 @@ if have omarchy-notification-send; then
 fi
 
 if [[ -n $panel_source ]]; then
+    place_panel() {
+        if ! have omarchy; then
+            warn "the bar widget is installed but omarchy is not on PATH; enable it with: omarchy plugin enable scribe.panel"
+            return
+        fi
+        if ! OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+            omarchy plugin enable scribe.panel >/dev/null 2>&1; then
+            warn "the bar widget is installed but disabled; enable it with: omarchy plugin enable scribe.panel"
+            return
+        fi
+        if OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+            omarchy bar put scribe.panel --section right >/dev/null 2>&1; then
+            say "Bar widget enabled and placed on the right."
+        else
+            warn "the bar widget is enabled but not placed; run: omarchy bar put scribe.panel --section right"
+        fi
+    }
+
     if [[ -d $plugin_dir ]]; then
         say "Bar widget already installed at $plugin_dir."
+        if [[ $panel == yes ]]; then
+            place_panel
+        fi
     else
         install_panel=0
         case $panel in
@@ -427,6 +448,7 @@ if [[ -n $panel_source ]]; then
                     OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
                         omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
                 fi
+                place_panel
             else
                 rm -rf -- "$temporary_plugin"
                 warn "could not install the bar widget; Scribe still works without it."

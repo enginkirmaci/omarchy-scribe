@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-11
+
+- The `--panel` install now enables `scribe.panel` and puts it on the right of
+  the bar. Before, it copied the plugin but left it disabled and off the bar,
+  which looked like a missing microphone. A re-run with `--panel` repairs an
+  already installed plugin.
+
 ## 0.1.1 — 2026-12-11
 
 - Fix: stopping a realtime session commits with an empty `input_audio_chunk`

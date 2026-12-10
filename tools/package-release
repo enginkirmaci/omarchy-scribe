@@ -33,7 +33,7 @@ fi
 
 # Fixed per release: a later commit must not change the tarball checksum, so the
 # recipe can pin it before the tag exists. Bump with the version. 1796947200 is
-# 2026-12-11T00:00:00Z, the 0.1.1 date in CHANGELOG.md.
+# 2026-12-11T00:00:00Z, the 0.1.x date in CHANGELOG.md.
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1796947200}
 export SOURCE_DATE_EPOCH
 
