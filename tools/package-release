@@ -65,6 +65,13 @@ mkdir -p "$stage/$name/.cargo"
     cargo vendor --locked vendor >.cargo/config.toml
 )
 
+# The staging tree inherits the builder's umask; a group-writable checkout
+# would otherwise produce 664 files and a different checksum. Normalize modes
+# so the artifact depends only on the sources and the fixed mtime.
+find "$stage/$name" -type f -perm /111 -exec chmod 755 {} +
+find "$stage/$name" -type f ! -perm /111 -exec chmod 644 {} +
+find "$stage/$name" -type d -exec chmod 755 {} +
+
 archive="$dist/$name.tar.gz"
 tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 \
     --numeric-owner -cf - -C "$stage" "$name" | gzip -n -9 >"$archive"

@@ -53,7 +53,7 @@ jobs:
           # runner's uid, and git archive refuses it without this.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tools/package-release "${TAG#v}"
-          sha256sum dist/*.tar.gz > dist/SHA256SUMS
+          (cd dist && sha256sum omarchy-scribe-*.tar.gz) > dist/SHA256SUMS
           cat dist/SHA256SUMS
 
       - name: Create the release
