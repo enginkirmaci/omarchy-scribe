@@ -1641,6 +1641,6 @@ outcome, not an error.
 | Gate | Question | Decision | Evidence |
 |---|---|---|---|
 | 1 | Is realtime close enough to batch on Turkish? | pending T01 | |
-| 2 | Is text injection safe for Turkish, live and deferred? | pending T02 | |
+| 2 | Is text injection safe for Turkish, live and deferred? | passed 2026-12-10: `live` commits through the addon after a focus probe, `auto` pastes where the probe is false | [fcitx5-commit.md](../docs/spikes/fcitx5-commit.md), [text-injection.md](../docs/spikes/text-injection.md) |
 | 3 | Do committed chunks feel live? | pending T03 | |
-| 4 | Will Omarchy accept a cloud-only backend? | pending T04 | |
+| 4 | Will Omarchy accept a cloud-only backend? | asked 2026-12-10, answer due 2026-12-17; draft menu PR #22802 waits on it | [#22754](https://github.com/omacom/omarchy/discussions/22754) |
