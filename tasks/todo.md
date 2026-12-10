@@ -93,19 +93,22 @@ throwaway tools under `tools/spikes/`; nothing here ships.
 - [ ] 20 utterances recorded by the author (10–25 s, everyday speech plus
       technical jargon), 16 kHz mono WAV, stored under
       `tools/spikes/corpus/` which is gitignored.
-- [ ] `tools/spikes/batch_wav.sh <wav>` prints the batch transcript
+- [x] `tools/spikes/batch_wav.sh <wav>` prints the batch transcript
       (`model_id=scribe_v3`, `tag_audio_events=false`, `language_code=tr`),
-      fails loudly on non-200, and never echoes the key.
-- [ ] `tools/spikes/realtime_wav.mjs <wav>` streams the file at real-time pace
+      fails loudly on non-200, and never echoes the key. Exercised against a
+      local HTTP server for 200, 401 and missing-key paths; the live endpoint
+      still needs the corpus run.
+- [x] `tools/spikes/realtime_wav.mjs <wav>` streams the file at real-time pace
       with `commit_strategy=vad`, `vad_silence_threshold_secs=1.0`,
       `audio_format=pcm_16000`, prints partials and committed segments with
       timings, commits at EOF and closes. It sends the key as an `xi-api-key`
-      header (Node 26's built-in WebSocket accepts the non-standard
-      `{ headers }` option; verified), and falls back to a `realtime_scribe`
-      single-use token minted with `curl` if a runtime cannot set headers.
-- [ ] `tools/spikes/wer.py refs.jsonl hyps.jsonl` prints per-utterance word
+      header (verified with a local WebSocket server that saw the header), and
+      accepts `ELEVENLABS_TOKEN` for a pre-minted `realtime_scribe` token. Node
+      26 needs no minting fallback.
+- [x] `tools/spikes/wer.py refs.jsonl hyps.jsonl` prints per-utterance word
       error rate and an aggregate, normalising Turkish casing (İ/i, I/ı) and
-      punctuation; it depends only on the Python standard library.
+      punctuation; it depends only on the Python standard library. `--self-test`
+      and missing/extra/empty cases pass.
 - [ ] Repeat the realtime leg with `scribe_v2_realtime` and with
       `commit_strategy=turn_prediction` at least once to show the difference.
 - [ ] `docs/spikes/realtime-vs-batch.md` records corpus, models, settings,
@@ -280,9 +283,10 @@ threshold.
 **Files likely touched:** `tools/spikes/feel_test.mjs`,
 `docs/spikes/feel-test.md`
 
-**Notes:** This prototype is the product's interaction risk, not its code. If
-it fails, T13 onward changes shape; do not proceed to the engine without a
-decision. If preedit makes apps flicker, fall back to commit-only and say so in
+**Notes:** This prototype is the product's interaction risk, not its code. The
+protocol and report skeleton are in `docs/spikes/feel-test.md`; the prototype
+script is still missing. If it fails, T13 onward changes shape; do not proceed
+to the engine without a decision. If preedit makes apps flicker, fall back to commit-only and say so in
 the report; do not reach for `wtype`.
 
 ---
@@ -1173,7 +1177,9 @@ including one non-technical user, and observe rather than help.
 
 **Files likely touched:** `docs/spikes/onboarding.md`
 
-**Notes:** Do not coach. If the installer needs coaching, it needs work.
+**Notes:** Do not coach. If the installer needs coaching, it needs work. The
+anonymous U1–U3 template is in `docs/spikes/onboarding.md`; no sessions have
+been run.
 
 ---
 

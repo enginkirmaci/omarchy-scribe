@@ -2,3 +2,5 @@
 *.swp
 *.swo
 .DS_Store
+/tools/spikes/corpus/
+/tools/spikes/out/
