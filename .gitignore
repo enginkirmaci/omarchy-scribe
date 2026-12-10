@@ -4,3 +4,6 @@
 .DS_Store
 /tools/spikes/corpus/
 /tools/spikes/out/
+/dist/
+/packaging/**/pkg/
+/packaging/**/src/

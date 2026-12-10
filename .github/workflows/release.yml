@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: Release tarball
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 30
+    steps:
+      # actions/checkout needs git inside the container.
+      - name: Install the toolchain
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed git rust base-devel github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag matches Cargo.toml
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          test "$TAG" = "v$version" || {
+              echo "::error::tag $TAG does not match Cargo.toml version $version"
+              exit 1
+          }
+
+      # The tarball carries the vendored crates, so the PKGBUILD can build
+      # with --offline. package-release is reproducible: the same tag must
+      # produce the checksum pinned in the recipe.
+      - name: Build the tarball
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tools/package-release "${TAG#v}"
+          sha256sum dist/*.tar.gz > dist/SHA256SUMS
+          cat dist/SHA256SUMS
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" dist/*.tar.gz dist/SHA256SUMS --clobber
+          else
+              gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS \
+                  --title "Scribe $TAG" --generate-notes
+          fi

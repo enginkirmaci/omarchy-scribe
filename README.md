@@ -72,8 +72,21 @@ omarchy-install-dictation-scribe
 scribe doctor
 ```
 
-The package is not published yet; packaging is task T23. Until then use the
-local preview.
+Once the upstream menu rows land (T22), the same installer is reachable as
+`Setup › Defaults › Dictation › Scribe`, and `Remove › Dictation › Scribe` runs
+the removal helper. The package is not published yet; packaging is task T23.
+A local package can be built and tried without the repositories:
+
+```bash
+tools/package-release
+cp -r packaging/omarchy-pkgs/pkgbuilds/omarchy-scribe /tmp/omarchy-scribe-pkg
+cp dist/omarchy-scribe-0.1.0.tar.gz /tmp/omarchy-scribe-pkg/
+(cd /tmp/omarchy-scribe-pkg && makepkg --nodeps)
+sudo pacman -U /tmp/omarchy-scribe-pkg/omarchy-scribe-0.1.0-1-x86_64.pkg.tar.zst
+omarchy-install-dictation-scribe
+```
+
+Until then use the local preview below.
 
 ### Local preview
 

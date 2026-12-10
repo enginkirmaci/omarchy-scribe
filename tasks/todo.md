@@ -1282,10 +1282,13 @@ for it in T04.
 and a build that works without the network.
 
 **Acceptance criteria:**
-- [ ] `.github/workflows/release.yml`: tag `v*` → build release, package binary,
+- [x] `.github/workflows/release.yml`: tag `v*` → build release, package binary,
       adapter, installer, remove script, unit, the fcitx5 addon, LICENSE and
       README as a tarball, print a checksum, upload the GitHub release.
-- [ ] PKGBUILD under `pkgbuilds/omarchy-scribe/` builds from the release
+      Written and YAML-checked; it refuses a tag that does not match
+      `Cargo.toml`, uses `tools/package-release`, and uploads the tarball plus
+      `SHA256SUMS`. It cannot run until a public tag exists.
+- [x] PKGBUILD under `pkgbuilds/omarchy-scribe/` builds from the release
       tarball; `depends` includes `pipewire`, `wl-clipboard`, `fcitx5`,
       `ca-certificates`; `makedepends` includes `cargo`, `rust`, `cmake` and
       `gcc`/`fcitx5` headers (the chroot's base-devel supplies `cc` for the
@@ -1293,27 +1296,50 @@ and a build that works without the network.
       crates vendored so `build()` needs no network, and the addon is built
       from the tarball in the same `build()`; `license=('MIT')` and the
       `LICENSE` file is installed under `/usr/share/licenses/omarchy-scribe/`.
-- [ ] `package()` installs `/usr/lib/fcitx5/libscribe_commit.so` and
+      Staged at `packaging/omarchy-pkgs/pkgbuilds/omarchy-scribe/` (the
+      omarchy-pkgs checkout is not present). `!lto` is required: makepkg's
+      `-flto=auto` in `CFLAGS` turns ring's assembly into bitcode that the
+      Rust link step does not pass to the linker. Built with `makepkg
+      --nodeps` on the host and in a clean `archlinux:latest` podman
+      container.
+- [x] `package()` installs `/usr/lib/fcitx5/libscribe_commit.so` and
       `/usr/share/fcitx5/addon/scribe_commit.conf`, and an `install` message
       says fcitx5 must be restarted (the user-level installer does it).
-- [ ] `.omarchy/package.json` has `source: local`, `auto_merge: true`, and an
+- [x] `.omarchy/package.json` has `source: local`, `auto_merge: true`, and an
       `upstream.watch` on the GitHub repo.
+      Validated with omarchy-pkgs' `validate_package_metadata` and its
+      `package-metadata.sh`, `recipe-hygiene.py`, `pinned-sources.sh` and
+      `pkgname-unique.sh`; all pass with the package copied into a checkout.
 - [ ] After `pacman -U`, `omarchy-install-dictation-scribe` is on `PATH`, so the
       Setup row appears without a shell restart; the README states the order
-      (install the package, then select the backend).
-- [ ] Clean-chroot build passes (`makepkg` in a chroot or a container with the
+      (install the package, then select the backend). The README order is
+      written; the menu row needs T22 and the desktop install needs sudo.
+- [x] Clean-chroot build passes (`makepkg` in a chroot or a container with the
       built package); `namcap` has no errors; `pacman -Qlp` shows only expected
       paths.
+      Repeated in a clean `archlinux:latest` container: build, `pacman -U`,
+      `pacman -Qo /usr/bin/scribe`, `scribe --version`, the five fcitx5 paths,
+      then `pacman -R` leaves no binary. `namcap` reports warnings only (QML
+      imports from the optional panel, and runtime-only programs).
 - [ ] Install, `scribe doctor`, a dictation, and uninstall work from the built
       package; the addon is loaded after the installer restarts fcitx5; the key
       and config survive.
+      Container: install, binary run and removal pass; a dictation, fcitx5
+      loading and the real desktop need a host install (sudo) and remain open.
 
 **Verification:**
-- [ ] `makepkg --syncdeps --noconfirm` in a clean chroot; `namcap
+- [x] `makepkg --syncdeps --noconfirm` in a clean chroot; `namcap
       omarchy-scribe-*.pkg.tar.zst`.
-- [ ] `pacman -Qlp omarchy-scribe` and `pacman -Qo /usr/bin/scribe`.
-- [ ] `pacman -Qlp omarchy-scribe | grep fcitx5` shows both addon files.
-- [ ] Release page shows the tarball and checksum.
+      `makepkg --nodeps` in a clean Arch container (dependencies installed
+      first), `namcap` warnings only.
+- [x] `pacman -Qlp omarchy-scribe` and `pacman -Qo /usr/bin/scribe`.
+      Both checked inside the container: expected paths only; `/usr/bin/scribe`
+      is owned by the package.
+- [x] `pacman -Qlp omarchy-scribe | grep fcitx5` shows both addon files.
+      Five entries: `/usr/lib/fcitx5/`, the `.so`, `/usr/share/fcitx5/`,
+      `/usr/share/fcitx5/addon/` and `scribe_commit.conf`.
+- [ ] Release page shows the tarball and checksum. Blocked: the repository is
+      private and no public tag has been pushed.
 
 **Files likely touched:** `.github/workflows/release.yml` and, in the
 `omacom/omarchy-pkgs` checkout, `pkgbuilds/omarchy-scribe/PKGBUILD` and
@@ -1333,11 +1359,14 @@ Write it so a new user can install, understand the cost and privacy, dictate,
 and recover from the common failures without asking anyone.
 
 **Acceptance criteria:**
-- [ ] README: what it does, requirements, install (menu and package), key
+- [x] README: what it does, requirements, install (menu and package), key
       setup, the stock keys, that live typing needs the fcitx5 addon and which
       apps it reaches, when it falls back to paste, cost, privacy,
       troubleshooting table, uninstall, and a two-line "what gets pasted and
       when live text is used" explanation.
+      The package section now names `Setup › Defaults › Dictation › Scribe` and
+      `Remove › Dictation › Scribe`, the install-then-select order, and a
+      local `tools/package-release` + `makepkg` path.
 - [x] `docs/configuration.md` documents every key, default, accepted values and
       effect.
 - [x] `docs/privacy.md` states exactly what leaves the machine, what is stored
@@ -1347,13 +1376,15 @@ and recover from the common failures without asking anyone.
 - [x] `docs/troubleshooting.md` mirrors `scribe doctor` checks with fixes,
       including fcitx5 not running, the addon not loaded, and restarting
       fcitx5 after an upgrade.
-- [ ] `CHANGELOG.md` has 0.1.0; README links to the plan and upstream issue.
+- [x] `CHANGELOG.md` has 0.1.0; README links to the plan and upstream issue.
 - [ ] A fresh user (or a temp `HOME`) follows only the README to a first
       transcript.
 
 **Verification:**
 - [ ] README walk-through on a temp `HOME` plus the built package.
-- [ ] Link check on the docs; no personal paths, keys or machine names.
+- [x] Link check on the docs; no personal paths, keys or machine names.
+      Every relative link resolves; the only absolute paths are the documented
+      `/usr` and `~/.config` locations, and no key or machine name appears.
 - [ ] Phase A DoD checklist in `plan.md` all checked.
 
 **Files likely touched:** `README.md`, `docs/configuration.md`,
