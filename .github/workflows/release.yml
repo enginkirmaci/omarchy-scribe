@@ -49,6 +49,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          # The job runs in a container as root; the checkout is owned by the
+          # runner's uid, and git archive refuses it without this.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           tools/package-release "${TAG#v}"
           sha256sum dist/*.tar.gz > dist/SHA256SUMS
           cat dist/SHA256SUMS
