@@ -5,9 +5,9 @@ Task list: [tasks/todo.md](todo.md) — the task cards with acceptance criteria,
 verification steps, dependencies and files live there. The task list target is
 this repository's `tasks/todo.md` (markdown checklist); no external tracker.
 Status: Phase A in progress. T02/T02c/T05–T20 are done. Manual desktop checks,
-the first real GitHub Actions run, a real onboarding session and a paid live
-transcription are the verification gaps; the local install, unit start/status
-and uninstall were exercised on the real HOME. The README and
+a real onboarding session and a paid live transcription are the verification
+gaps; the first GitHub Actions run is green, and the local install, unit
+start/status and uninstall were exercised on the real HOME. The README and
 the configuration/privacy/troubleshooting docs are drafted; the three-user
 onboarding test, menu/removal symmetry and packaging are next. A Phase B
 bar-widget preview (T25) and its state channel are implemented: the
@@ -472,7 +472,7 @@ product decision for Phase B, not a rescue path for Phase A.
 ### Checkpoint B — after T07 (foundation)
 
 - [ ] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
-- [ ] CI is green on a pushed branch; clippy failures fail the build.
+- [x] CI is green on a pushed branch; clippy failures fail the build.
 - [ ] Config/key tests cover precedence, permissions, legacy fallback and
       Turkish language mapping.
 - [ ] The binary name and package/config naming are decided (`scribe` unless
