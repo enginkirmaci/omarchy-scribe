@@ -114,3 +114,24 @@ jobs:
               exit 1
           fi
           grep -E 'libFcitx5(Core|Utils)\.so[^ ]* => /' /tmp/addon-ldd.txt
+
+  shell:
+    name: Shell and spike tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # tests/shell/spikes.sh runs the Node spike checks and the feel-test
+      # preflight; both need the global WebSocket that Node 22 added.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run the shell tests
+        run: |
+          set -euo pipefail
+          for test_script in tests/shell/*.sh; do
+              echo "==> $test_script"
+              bash "$test_script"
+          done
