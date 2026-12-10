@@ -57,7 +57,13 @@ output, a report, a link).
 
 ### Checkpoint E — after T21
 - [ ] Both stock dictation keys reach the daemon through the adapter.
-- [ ] Unit starts at login, restarts on failure, stops cleanly.
+- [x] Unit starts at login, restarts on failure, stops cleanly.
+      On 2026-12-11 a real-HOME install was enabled with
+      `systemctl --user enable --now omarchy-scribe`; the enable symlink lands
+      in `graphical-session.target.wants`, `status --json` answered `idle`,
+      `kill -9` of the main PID was followed by a new PID within the 2 s
+      restart delay, and stop/disable/`bin/uninstall` left no unit, no binary
+      and no daemon. An actual logout/login was not performed.
 - [ ] Installer works from a clean `~/.local` install, records the
       injection mode (`auto` by default), restarts fcitx5 and probes the addon,
       and is idempotent.
@@ -1080,6 +1086,11 @@ install was exercised on the real HOME: release build, unit start, `status
 were gone afterwards. The first real adapter run exposed that a full-path
 adapter could not find `scribe` when `~/.local/bin` was not on `PATH`; it now
 falls back to the binary beside itself, with a shell test.
+On 2026-12-11 the unit lifecycle was verified once more on the real HOME:
+`enable --now` created the `graphical-session.target.wants` symlink, `status
+--json` answered `idle`, `kill -9` of the main PID was replaced by a new PID
+within the 2 s restart delay, and stop/disable/`bin/uninstall` left no unit,
+binary or daemon. A real logout/login was not performed.
 
 ---
 
