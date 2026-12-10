@@ -43,11 +43,17 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/$name" "$dist"
-# The recipe and the release workflow live in this repository but are not part
-# of the source tarball; including the recipe would make its own checksum
-# self-referential.
+# Only build inputs and user-facing files belong in the source tarball. The
+# recipe, the workflow, the plan and the spike tools are development material:
+# excluding them keeps the checksum independent of documentation edits and
+# stops the recipe from hashing itself.
 git archive --format=tar HEAD |
-    tar -x -C "$stage/$name" --exclude=packaging --exclude=.github
+    tar -x -C "$stage/$name" \
+        --exclude=packaging \
+        --exclude=.github \
+        --exclude=docs \
+        --exclude=tasks \
+        --exclude=tools
 
 command -v cargo >/dev/null || {
     printf 'package-release: cargo is not on PATH\n' >&2
