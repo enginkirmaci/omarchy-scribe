@@ -131,11 +131,16 @@ impl SessionInjector for FakeInjector {
 #[derive(Clone, Default)]
 struct FakeEffects {
     calls: Arc<Mutex<Vec<String>>>,
+    histories: Arc<Mutex<Vec<String>>>,
 }
 
 impl FakeEffects {
     fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    fn histories(&self) -> Vec<String> {
+        self.histories.lock().unwrap().clone()
     }
 }
 
@@ -154,6 +159,10 @@ impl SessionEffects for FakeEffects {
 
     async fn done(&mut self) {
         self.calls.lock().unwrap().push("done".to_string());
+    }
+
+    async fn history(&mut self, text: &str, _duration: std::time::Duration) {
+        self.histories.lock().unwrap().push(text.to_string());
     }
 
     async fn no_speech(&mut self) {
@@ -312,6 +321,7 @@ async fn an_empty_session_deletes_the_spool_and_says_no_speech() {
     assert!(snapshot.spool.is_none());
     assert!(!spool.exists());
     assert!(harness.effects.calls().contains(&"no_speech".to_string()));
+    assert!(harness.effects.histories().is_empty());
 }
 
 #[tokio::test]
@@ -425,6 +435,7 @@ async fn a_source_that_ends_cleanly_stops_and_reports_no_speech() {
     assert_eq!(session.phase(), Phase::Idle);
     assert!(!spool.exists());
     assert!(harness.effects.calls().contains(&"no_speech".to_string()));
+    assert!(harness.effects.histories().is_empty());
 }
 
 #[tokio::test]

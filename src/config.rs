@@ -40,6 +40,9 @@ pub struct Config {
     pub tones: bool,
     pub max_session_secs: u64,
     pub keep_audio: bool,
+    pub history: bool,
+    pub history_retention_days: u64,
+    pub history_retention_entries: usize,
     pub key_file: Option<PathBuf>,
 }
 
@@ -60,6 +63,9 @@ impl Default for Config {
             tones: true,
             max_session_secs: 600,
             keep_audio: false,
+            history: true,
+            history_retention_days: crate::history::DEFAULT_RETENTION_DAYS,
+            history_retention_entries: crate::history::DEFAULT_RETENTION_ENTRIES,
             key_file: None,
         }
     }
@@ -115,6 +121,26 @@ impl Config {
                 config.commit_timeout_ms
             ));
             config.commit_timeout_ms = 5_000;
+        }
+
+        if config.history_retention_days == 0 || config.history_retention_days > 3_650 {
+            warnings.push(format!(
+                "{}: history_retention_days {} is outside 1..=3650; using {}",
+                path.display(),
+                config.history_retention_days,
+                crate::history::DEFAULT_RETENTION_DAYS
+            ));
+            config.history_retention_days = crate::history::DEFAULT_RETENTION_DAYS;
+        }
+
+        if config.history_retention_entries == 0 || config.history_retention_entries > 100_000 {
+            warnings.push(format!(
+                "{}: history_retention_entries {} is outside 1..=100000; using {}",
+                path.display(),
+                config.history_retention_entries,
+                crate::history::DEFAULT_RETENTION_ENTRIES
+            ));
+            config.history_retention_entries = crate::history::DEFAULT_RETENTION_ENTRIES;
         }
 
         if !config.vad_silence_threshold_secs.is_finite() || config.vad_silence_threshold_secs < 0.0

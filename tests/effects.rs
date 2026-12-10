@@ -564,3 +564,45 @@ async fn effects_panel_pushes_a_versioned_document_only_when_installed() {
     let calls = wait_for(&bin, PANEL_LOG, 2).await;
     assert!(calls[1].contains(r#""phase":"idle""#), "{}", calls[1]);
 }
+
+#[tokio::test]
+async fn a_finished_dictation_is_written_to_the_history_file() {
+    let (_dir, paths, bin) = setup();
+    let clock = Arc::new(ManualClock::new());
+    let effects = effects(&config(false, false), &paths, &bin, &clock);
+
+    effects
+        .history("merhaba dünya", Duration::from_millis(1_500))
+        .await;
+
+    let (history, warnings) = scribe::history::History::open(paths.history_file());
+    assert!(warnings.is_empty());
+    assert_eq!(history.len(), 1);
+    let entry = &history.entries()[0];
+    assert_eq!(entry.text, "merhaba dünya");
+    assert_eq!(entry.duration_ms, 1_500);
+    assert_eq!(entry.model, "scribe_v3_live");
+    assert_eq!(entry.language, "auto");
+    assert_eq!(entry.ended_at - entry.started_at, 1_500);
+
+    // Empty text is not a dictation.
+    effects.history("   ", Duration::from_secs(1)).await;
+    assert_eq!(
+        scribe::history::History::open(paths.history_file()).0.len(),
+        1
+    );
+
+    // `history = false` writes nothing.
+    let off = Effects::new(
+        &Config {
+            history: false,
+            ..config(false, false)
+        },
+        &paths,
+    );
+    off.history("gizli", Duration::from_secs(1)).await;
+    assert_eq!(
+        scribe::history::History::open(paths.history_file()).0.len(),
+        1
+    );
+}

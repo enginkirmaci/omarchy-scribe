@@ -419,7 +419,7 @@ history held one complete entry.
 
 - [x] T25 Quickshell panel scaffold and state channel — M (needs T24)
 - [ ] T26 Panel actions and settings — M (needs T25)
-- [ ] T27 JSON history file and search — S/M (needs T26)
+- [ ] T27 JSON history file and search — S/M (needs T26; storage and CLI done, panel list waits)
 - [ ] T28 Usage and cost display (optional) — S (needs T26)
 
 If the fcitx5 addon path fails, stop and talk to a human: a private Wayland IME

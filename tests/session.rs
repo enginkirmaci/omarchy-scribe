@@ -128,6 +128,7 @@ impl SessionInjector for FakeInjector {
 struct FakeEffects {
     calls: Arc<Mutex<Vec<String>>>,
     panels: Arc<Mutex<Vec<String>>>,
+    histories: Arc<Mutex<Vec<(String, u128)>>>,
 }
 
 impl FakeEffects {
@@ -137,6 +138,10 @@ impl FakeEffects {
 
     fn panels(&self) -> Vec<String> {
         self.panels.lock().unwrap().clone()
+    }
+
+    fn histories(&self) -> Vec<(String, u128)> {
+        self.histories.lock().unwrap().clone()
     }
 }
 
@@ -155,6 +160,14 @@ impl SessionEffects for FakeEffects {
 
     async fn done(&mut self) {
         self.calls.lock().unwrap().push("done".to_string());
+    }
+
+    async fn history(&mut self, text: &str, duration: Duration) {
+        self.calls.lock().unwrap().push(format!("history:{text}"));
+        self.histories
+            .lock()
+            .unwrap()
+            .push((text.to_string(), duration.as_millis()));
     }
 
     async fn no_speech(&mut self) {
@@ -318,9 +331,15 @@ async fn pre_roll_is_capped_and_flushed_before_live_audio() {
             "listening".to_string(),
             "partial:mer".to_string(),
             "transcribing".to_string(),
+            "history:merhaba dünya son".to_string(),
             "done".to_string(),
         ]
     );
+    let histories = harness.effects.histories();
+    assert_eq!(histories.len(), 1);
+    assert_eq!(histories[0].0, "merhaba dünya son");
+    assert!(histories[0].1 > 0);
+
     let panels = harness.effects.panels();
     assert_eq!(panels.first().map(String::as_str), Some("connecting:None"));
     assert!(panels.iter().any(|panel| panel == "recording:None"));

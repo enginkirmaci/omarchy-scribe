@@ -1262,29 +1262,35 @@ plain JSON file the user can read, back up or delete, with a retention policy
 they can see and clear.
 
 **Acceptance criteria:**
-- [ ] `~/.local/share/omarchy-scribe/history.json` (0600 in a 0700 dir) holding
-      `{"version":1,"entries":[…]}`; an entry has id, started_at, ended_at,
-      model, language, text, duration_ms and an optional error. No database and
-      no migrations: an unknown `version` is copied aside to `history.json.bak`
-      and a fresh file starts, with a warning from `doctor`.
-- [ ] Written once per session after the final transcript, atomically (a temp
+- [x] `~/.local/share/omarchy-scribe/history.json` (0600 in a 0700 dir) holding
+      `{"version":1,"entries":[…]}`; an entry has id, started_at, ended_at
+      (epoch ms, UTC), model, language, text, duration_ms and an optional
+      error. No database and no migrations: an unknown `version` or corrupt
+      JSON is copied aside to `history.json.bak` and a fresh file starts, with
+      a warning on stderr and a `doctor` check.
+- [x] Written once per session after the final transcript, atomically (a temp
       file in the same directory, then `rename`), so a crash never leaves a
-      truncated file; failed sessions keep their spool path but no audio path
-      in the history.
+      truncated file; empty takes write nothing and no audio path ever appears
+      in the file.
 - [ ] Panel search filters the in-memory list case-insensitively with Turkish
       `İ/ı` folded both ways, newest first, with date and a re-paste action;
-      clear-all sits behind a confirmation.
-- [ ] Retention defaults (30 days or 1,000 entries) enforced at startup and
-      after each insert; `scribe history --json` and
-      `scribe history search <text> --json` for agents.
-- [ ] Tests cover the round trip, atomic replace, a corrupt file (kept aside,
-      no crash), search folding, retention trim, clear-all, and that no audio
-      path appears in the file.
+      clear-all sits behind a confirmation. Storage and search exist; the
+      panel list itself lands with T26's panel.
+- [x] Retention defaults (30 days or 1,000 entries) enforced on every write and
+      clamped from the config; `scribe history [--json] [--limit N]`,
+      `scribe history search <text> [--json]` and `scribe history clear --yes`
+      for users and agents.
+- [x] Tests cover the round trip, atomic replace, a corrupt file (kept aside,
+      no crash), search folding, retention trim, clear-all, the file mode and
+      that no audio path appears in the file.
 
 **Verification:**
-- [ ] `cargo test history`
+- [x] `cargo test history` (5 unit tests in `src/history.rs`, 9 in
+      `tests/history.rs`), plus the effects, session and doctor tests that
+      assert one entry per finished dictation and none for `No speech`.
 - [ ] Manual: dictate, search a word, re-paste, clear-all; `jq` the file and
-      check its mode.
+      check its mode. The write path is covered by tests; the manual pass needs
+      a live dictation.
 
 **Files likely touched:** `src/history.rs`, `share/panel/History.qml`,
 `tests/history.rs`, `src/config.rs`
@@ -1293,6 +1299,9 @@ they can see and clear.
 lock file: a write goes to a temp file in the same directory and is renamed
 over the old one. A thousand short entries is a few megabytes, which is why a
 plain file beats a database here; revisit if retention ever grows past that.
+Search folds `İ`, `I`, `ı` and `i` to `i` and drops combining marks, so
+`istanbul` finds `İstanbul`. Timestamps are epoch milliseconds because the
+shell renders them with `new Date(ms)` and `jq` compares them without parsing.
 
 ---
 

@@ -40,6 +40,9 @@ osd = true
 tones = true
 max_session_secs = 600
 keep_audio = false
+history = true
+history_retention_days = 30
+history_retention_entries = 1000
 ```
 
 ## Keys
@@ -60,6 +63,9 @@ keep_audio = false
 | `tones` | `true` | boolean | Play the generated start/stop/error tones. |
 | `max_session_secs` | `600` | positive integer seconds | Stop recording at this limit even if the key was not pressed again. The take is still transcribed. |
 | `keep_audio` | `false` | boolean | Keep successful WAVs and write their `<take>.txt` transcript copy. Failed WAVs are always kept so they can be retried; empty takes are always deleted. |
+| `history` | `true` | boolean | Write each finished dictation to `~/.local/share/omarchy-scribe/history.json` so the panel and `scribe history` can show and re-paste it. `false` stops writing; the file is left alone until `scribe history clear --yes`. |
+| `history_retention_days` | `30` | integer `1..=3650`; outside is clamped with a warning | Entries older than this are dropped when the file is written. |
+| `history_retention_entries` | `1000` | integer `1..=100000`; outside is clamped with a warning | At most this many entries are kept, newest first. |
 | `key_file` | unset | path, absolute or relative to `~/.config/omarchy-scribe/` | Use a different key file. Precedence is described below. |
 
 ## Injection modes

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Phase B history: each finished dictation is appended to
+  `~/.local/share/omarchy-scribe/history.json` (0600, atomic rename, 30 days or
+  1,000 entries), with `scribe history [search|clear]` and a `doctor` check.
+  `history = false` disables it. No SQLite dependency.
 - The upstream route is withdrawn: the `omarchy-pkgs` recipe, the menu patch
   and both public PRs were closed on 2026-12-11. The release tarball plus
   `bin/install` is the supported install, and the README documents it.

@@ -45,7 +45,19 @@ Under `${XDG_STATE_HOME:-~/.local/state}/omarchy-scribe/`:
   failed take and never prunes `.txt` files. Pruning does not run periodically
   while the daemon stays up; restart the service or remove files manually.
 
-The transcript text exists in memory in the daemon (the `last_transcript`
+Under `${XDG_DATA_HOME:-~/.local/share}/omarchy-scribe/`:
+
+- `history.json` — one entry per successful dictation: the text, model,
+  language, start/end time and duration. `0600` in a `0700` directory, written
+  atomically. Retention is 30 days or 1,000 entries by default
+  (`history_retention_days`, `history_retention_entries`); older entries are
+  dropped on the next write. `scribe history clear --yes` empties it, and
+  `history = false` stops new entries. Audio is never stored here.
+- If the file cannot be read (hand-edited, truncated), it is copied to
+  `history.json.bak` and a fresh file starts; the backup is only removed when
+  the user deletes it.
+
+The transcript text also exists in memory in the daemon (the `last_transcript`
 field of `scribe status`), on screen in the OSD and in the target application.
 It is not written to the journal. The daemon's stderr and systemd journal
 contain state and error sentences, not transcript text or the key.
