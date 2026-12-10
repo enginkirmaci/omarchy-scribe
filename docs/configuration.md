@@ -56,7 +56,7 @@ keep_audio = false
 | `commit_timeout_ms` | `500` | integer; clamped to `100..=5000` with a warning | How long one fcitx5 D-Bus call may take before it is reported as `commit_failed`. |
 | `clipboard` | `"keep"` | `"keep"`, `"restore"` | Paste-path clipboard policy. `keep` leaves the transcript on the clipboard (and in Omarchy's clipboard history). `restore` puts the previous text back after the paste, text only, best effort. |
 | `paste_settle_ms` | `250` | integer milliseconds | Delay before and after the universal paste so the target app can read the clipboard. |
-| `osd` | `true` | boolean | Show the Omarchy OSD card for listening, transcribing, done, empty and error states. |
+| `osd` | `true` | boolean | Show the dictation card for listening, transcribing, done, empty and error states: the animated HUD when the shell plugin is installed and enabled, the Omarchy OSD otherwise. `false` turns both off. |
 | `tones` | `true` | boolean | Play the generated start/stop/error tones. |
 | `max_session_secs` | `600` | positive integer seconds | Stop recording at this limit even if the key was not pressed again. The take is still transcribed. |
 | `keep_audio` | `false` | boolean | Keep successful WAVs and write their `<take>.txt` transcript copy. Failed WAVs are always kept so they can be retried; empty takes are always deleted. |

@@ -22,6 +22,7 @@ const OSD_LOG: &str = "osd.log";
 const TONE_LOG: &str = "tone.log";
 const NOTIFICATION_LOG: &str = "notification.log";
 const PANEL_LOG: &str = "panel.log";
+const SHELL_LOG: &str = "shell.log";
 const GLYPH: &str = "\u{f036c}";
 
 /// A clock the test advances by hand, so throttle and heartbeat tests never
@@ -125,6 +126,31 @@ fn install_all(bin: &Path) {
     install_osd(bin);
     install_tone(bin);
     install_notification(bin);
+}
+
+/// Put the HUD panel where the daemon looks for it and make `omarchy-shell`
+/// answer its ping. Every call is logged so a test can read the documents.
+fn install_hud(paths: &Paths, bin: &Path) {
+    let plugin = paths.config_home.join("omarchy/plugins/scribe.panel");
+    fs::create_dir_all(plugin.join("hud")).unwrap();
+    fs::write(plugin.join("hud/Hud.qml"), "Item {}\n").unwrap();
+    script(
+        bin,
+        "omarchy-shell",
+        &format!(
+            "printf '%s\\n' \"$*\" >> {}\nif [ \"$1\" = \"scribe.hud\" ] && [ \"$2\" = \"ping\" ]; then printf 'ok\\n'; fi",
+            sh_quote(&bin.join(SHELL_LOG))
+        ),
+    );
+}
+
+/// The JSON document a logged shell call carries, starting at `index`.
+fn call_json(call: &str, index: usize) -> serde_json::Value {
+    let raw = call
+        .splitn(index + 1, ' ')
+        .nth(index)
+        .unwrap_or_else(|| panic!("no argument {index} in {call:?}"));
+    serde_json::from_str(raw).unwrap_or_else(|error| panic!("{call:?}: {error}"))
 }
 
 fn lines(path: &Path) -> Vec<String> {
@@ -563,4 +589,127 @@ async fn effects_panel_pushes_a_versioned_document_only_when_installed() {
     effects.panel(&idle).await;
     let calls = wait_for(&bin, PANEL_LOG, 2).await;
     assert!(calls[1].contains(r#""phase":"idle""#), "{}", calls[1]);
+}
+
+#[tokio::test]
+async fn effects_hud_is_summoned_and_follows_the_voice() {
+    let (_dir, paths, bin) = setup();
+    install_osd(&bin);
+    install_hud(&paths, &bin);
+    let clock = Arc::new(ManualClock::new());
+    let effects = effects(&config(true, false), &paths, &bin, &clock);
+
+    effects.listening().await;
+
+    // The first call is the availability probe, the second opens the panel.
+    let calls = wait_for(&bin, SHELL_LOG, 2).await;
+    assert_eq!(calls[0], "scribe.hud ping");
+    assert!(
+        calls[1].starts_with("-q shell summon scribe.panel "),
+        "{}",
+        calls[1]
+    );
+    let doc = call_json(&calls[1], 4);
+    assert_eq!(doc["phase"], "listening");
+    assert_eq!(doc["message"], "Listening…");
+    assert_eq!(doc["level"], 0.0);
+    assert!(doc.get("duration").is_none(), "{}", calls[1]);
+    assert_no_more(&bin, OSD_LOG, 0).await;
+
+    // A partial only updates the local card: the level document carries it.
+    effects.partial("hello").await;
+    assert_no_more(&bin, SHELL_LOG, 2).await;
+
+    clock.advance(Duration::from_millis(100));
+    effects.level(&[16_000; 1_600]).await;
+    let calls = wait_for(&bin, SHELL_LOG, 3).await;
+    assert!(
+        calls[2].starts_with("-q scribe.hud update "),
+        "{}",
+        calls[2]
+    );
+    let doc = call_json(&calls[2], 3);
+    assert_eq!(doc["phase"], "recording");
+    assert_eq!(doc["message"], "…hello");
+    assert_eq!(doc["level"], 1.0);
+
+    // The level is throttled to one document per LEVEL_INTERVAL.
+    effects.level(&[16_000; 1_600]).await;
+    assert_no_more(&bin, SHELL_LOG, 3).await;
+    clock.advance(Duration::from_millis(80));
+    effects.level(&[16_000; 1_600]).await;
+    wait_for(&bin, SHELL_LOG, 4).await;
+
+    // A phase change summons again, so a shell restart cannot lose the card,
+    // and processing shows the braid at rest.
+    effects.transcribing().await;
+    let calls = wait_for(&bin, SHELL_LOG, 5).await;
+    assert!(
+        calls[4].starts_with("-q shell summon scribe.panel "),
+        "{}",
+        calls[4]
+    );
+    let doc = call_json(&calls[4], 4);
+    assert_eq!(doc["phase"], "transcribing");
+    assert_eq!(doc["message"], "Transcribing…");
+    assert_eq!(doc["level"], 0.0);
+
+    effects.done().await;
+    let calls = wait_for(&bin, SHELL_LOG, 6).await;
+    assert!(
+        calls[5].starts_with("-q scribe.hud update "),
+        "{}",
+        calls[5]
+    );
+    let doc = call_json(&calls[5], 3);
+    assert_eq!(doc["phase"], "done");
+    assert_eq!(doc["message"], "Done");
+    assert_eq!(doc["duration"], 800);
+    assert_no_more(&bin, OSD_LOG, 0).await;
+}
+
+#[tokio::test]
+async fn effects_hud_falls_back_to_the_osd_when_the_plugin_is_disabled() {
+    let (_dir, paths, bin) = setup();
+    install_osd(&bin);
+    install_hud(&paths, &bin);
+    fs::create_dir_all(paths.config_home.join("omarchy")).unwrap();
+    fs::write(
+        paths.config_home.join("omarchy/shell.json"),
+        r#"{"disabledPlugins":["scribe.panel"]}"#,
+    )
+    .unwrap();
+
+    let clock = Arc::new(ManualClock::new());
+    let effects = effects(&config(true, false), &paths, &bin, &clock);
+    effects.listening().await;
+
+    let osd = wait_for(&bin, OSD_LOG, 1).await;
+    assert_eq!(osd[0], "osd -i microphone -m Listening… -d 0");
+    assert_no_more(&bin, SHELL_LOG, 0).await;
+}
+
+#[tokio::test]
+async fn effects_hud_falls_back_to_the_osd_when_the_shell_never_answers() {
+    let (_dir, paths, bin) = setup();
+    install_osd(&bin);
+    install_hud(&paths, &bin);
+    // A shell that logs but never answers the ping: the panel did not load.
+    script(
+        &bin,
+        "omarchy-shell",
+        &format!(
+            "printf '%s\\n' \"$*\" >> {}",
+            sh_quote(&bin.join(SHELL_LOG))
+        ),
+    );
+
+    let clock = Arc::new(ManualClock::new());
+    let effects = effects(&config(true, false), &paths, &bin, &clock);
+    effects.listening().await;
+
+    let osd = wait_for(&bin, OSD_LOG, 1).await;
+    assert_eq!(osd[0], "osd -i microphone -m Listening… -d 0");
+    let calls = wait_for(&bin, SHELL_LOG, 1).await;
+    assert_eq!(calls[0], "scribe.hud ping");
 }

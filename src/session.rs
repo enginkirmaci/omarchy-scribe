@@ -227,6 +227,10 @@ pub trait SessionEffects {
     async fn no_speech(&mut self);
     async fn error(&mut self, message: &str);
     async fn heartbeat(&mut self);
+    /// Fold one captured chunk into the animated HUD's voice meter.
+    ///
+    /// A fake effects value has no HUD, so the default is a no-op.
+    async fn level(&mut self, _chunk: &[i16]) {}
     /// Push the bar-widget state after a phase or transcript change.
     ///
     /// A fake effects value in a test has no widget, so the default is a no-op.
@@ -309,6 +313,10 @@ impl SessionEffects for crate::effects::Effects {
 
     async fn heartbeat(&mut self) {
         crate::effects::Effects::heartbeat(self).await;
+    }
+
+    async fn level(&mut self, chunk: &[i16]) {
+        crate::effects::Effects::level(self, chunk).await;
     }
 
     async fn panel(&mut self, snapshot: &Snapshot) {
@@ -513,6 +521,7 @@ where
                     .ok_or(SessionError::NotStarted)?
                     .send_audio(&chunk)
                     .await?;
+                self.effects.level(&chunk).await;
                 Ok(Pump::Continue)
             }
             Step::Source(Ok(None)) => {

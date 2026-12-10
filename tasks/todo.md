@@ -1334,3 +1334,48 @@ outcome, not an error.
 | Gate | Question | Decision | Evidence |
 |---|---|---|---|
 | 2 | Is text injection safe for Turkish, live and deferred? | passed 2026-12-10: `live` commits through the addon after a focus probe, `auto` pastes where the probe is false | [fcitx5-commit.md](../docs/spikes/fcitx5-commit.md), [text-injection.md](../docs/spikes/text-injection.md) |
+
+---
+
+### T29 — Animated dictation HUD
+
+**Phase:** B · **Size:** M · **Depends on:** T11, T25
+
+**Description:** Give the dictation card the life of Hex's dot scope: the
+microphone glyph becomes a pearl braid that opens with the voice, while the
+stock Omarchy OSD stays the fallback for a machine without the shell plugin.
+
+**Acceptance criteria:**
+- [x] The shell plugin gains a `panel` entry point (`share/panel/hud/Hud.qml`)
+      with the OSD card's footprint, colours and placement; the bar widget and
+      its `scribe.panel` IPC target are untouched.
+- [x] The card shows listening/recording with the partial tail, transcribing,
+      done, no speech and error; it clears from the middle out, shows a failure
+      in the theme's urgent colour for 600 ms, and hides itself after the final
+      durations or five seconds without an update.
+- [x] `scribe.hud` carries phase, message, level and duration; the daemon asks
+      `ping` once per recording and falls back to `omarchy osd` when the plugin
+      is absent, disabled or not mounted.
+- [x] The voice level is RMS dBFS with a three-second peak release and a gate
+      24 dB under the peak (at least 16 dB over the floor), pushed at most every
+      80 ms; no audio or transcript crosses the boundary.
+- [x] `Style.reduceMotion` leaves a still braid; the card still appears.
+- [x] Tests cover the meter, payload, summon/update commands, the disabled
+      plugin and a shell that never answers.
+
+**Verification:**
+- [x] `bin/lint`, `bin/test` (195 Rust tests, 13 of them effects tests with
+      three HUD cases, plus the adapter, installer and remove suites)
+- [x] Live probe of the real `Effects` against the running shell: listening,
+      level, partial, transcribing and done rendered on the bar's card.
+- [ ] A real dictation end to end (microphone and API), still pending.
+
+**Files likely touched:** `src/hud.rs`, `src/effects.rs`, `src/session.rs`,
+`share/panel/hud/Hud.qml`, `share/panel/hud/Braid.qml`,
+`share/panel/manifest.json`, `tests/effects.rs`, `docs/hud.md`
+
+**Notes:** Implemented 2026-12-11. The panel lives in a `hud/` subdirectory so
+an upgrade never adds a file to a directory the QML engine already imported
+(Quickshell then reports "File name case mismatch" and the panel does not
+load). A real dictation was not run; the probe drove the same daemon code with
+a synthetic voice, which is not the microphone path.

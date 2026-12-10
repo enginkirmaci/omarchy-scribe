@@ -1,13 +1,18 @@
-//! OSD cards, tones and notifications (T11).
+//! Cards, tones and notifications for a dictation.
 //!
 //! Everything the user sees or hears during a dictation lives here. The
-//! session controller (T13) drives one [`Effects`] value:
+//! session controller drives one [`Effects`] value:
 //!
 //! * [`Effects::listening`] shows the persistent `Listening…` card, plays the
-//!   start cue and starts the recording phase.
+//!   start cue and starts the recording phase. When the Scribe shell plugin is
+//!   installed and answers its ping, the card is the animated HUD in
+//!   `share/panel/hud/Hud.qml`; otherwise it is Omarchy's stock OSD.
 //! * [`Effects::partial`] shows the last 40 characters of the live hypothesis,
 //!   throttled to four updates per second. It is ignored unless a session is
 //!   recording.
+//! * [`Effects::level`] folds each 100 ms capture chunk into the HUD's
+//!   recent-peak meter and pushes the voice level, at most once per
+//!   [`crate::hud::LEVEL_INTERVAL`]. Without the HUD it does nothing.
 //! * [`Effects::transcribing`] replaces the card with `Transcribing…` and
 //!   plays the stop cue.
 //! * [`Effects::done`], [`Effects::no_speech`] and [`Effects::error`] show the
@@ -15,20 +20,22 @@
 //!   the error cue and sends one notification with a `Retry` action that runs
 //!   `scribe retry-last`.
 //! * [`Effects::heartbeat`] re-sends the current in-progress card every two
-//!   seconds. `omarchy osd -d 0` keeps a card open until another OSD replaces
-//!   it, and a volume or brightness OSD would otherwise hide the dictation
-//!   card for good.
+//!   seconds. `omarchy osd -d 0` keeps a stock card open until another OSD
+//!   replaces it, and a volume or brightness OSD would otherwise hide the
+//!   dictation card for good. The HUD is a shell panel, so the heartbeat also
+//!   re-summons it: a shell restart or a lost open recovers within two
+//!   seconds.
 //!
-//! All shell helpers are optional. A missing `omarchy`, `pw-play` or
-//! `omarchy-notification-send` is announced once per process (see
-//! [`Effects::take_warnings`]) and then skipped; no method returns an error or
-//! panics, so a session without a desktop never breaks dictation.
+//! All shell helpers are optional. A missing `omarchy`, `pw-play`,
+//! `omarchy-shell` or `omarchy-notification-send` is announced once per
+//! process (see [`Effects::take_warnings`]) and then skipped; no method returns
+//! an error or panics, so a session without a desktop never breaks dictation.
 //!
-//! Commands are only ever spawned, never awaited: OSD and playback must not
-//! add latency to the session. A background task reaps each child so the
-//! daemon does not accumulate zombies. [`Effects::with_bin_dir`] and
-//! [`Effects::with_clock`] are the test seams; production uses `PATH` and the
-//! monotonic system clock.
+//! Commands are only ever spawned, never awaited, except the one HUD health
+//! probe at the start of a recording: cards and playback must not add latency
+//! to the session. A background task reaps each child so the daemon does not
+//! accumulate zombies. [`Effects::with_bin_dir`] and [`Effects::with_clock`]
+//! are the test seams; production uses `PATH` and the monotonic system clock.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -37,6 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::config::Config;
+use crate::hud::{self, HudPayload, LevelMeter};
 use crate::panel::{PANEL_TARGET, PanelState};
 use crate::paths::Paths;
 use crate::session::Snapshot;
@@ -139,6 +147,7 @@ pub fn partial_tail(text: &str) -> String {
 /// The card currently on screen, if it is still an in-progress one.
 #[derive(Debug, Clone)]
 struct ActiveCard {
+    phase: &'static str,
     message: String,
     sent_at: Instant,
 }
@@ -152,13 +161,22 @@ struct CardState {
     recording: bool,
 }
 
-/// OSD, tones and notifications for one daemon.
+/// Cards (the HUD or the stock OSD), tones and notifications for one daemon.
 ///
 /// Construct once from the loaded [`Config`] and [`Paths`] and share it with
 /// the session controller. Every method is cheap: it either updates local
 /// state and returns, or spawns a helper and returns without waiting for it.
 pub struct Effects {
     osd: bool,
+    /// The animated HUD is installed and the shell mounts it.
+    hud: bool,
+    /// `Some(true)` once the shell has answered the HUD's ping; `None` until
+    /// then, so a shell start after the daemon can still enable it.
+    hud_live: Mutex<Option<bool>>,
+    /// Whether this recording shows the HUD rather than the stock OSD.
+    session_hud: Mutex<bool>,
+    meter: Mutex<LevelMeter>,
+    last_level: Mutex<Option<Instant>>,
     tones: bool,
     bin_dir: Option<PathBuf>,
     tone_bank: ToneBank,
@@ -170,11 +188,17 @@ pub struct Effects {
 }
 
 impl Effects {
-    /// Build the effects for a daemon. Nothing is generated, spawned or read
-    /// here; tones are produced the first time one is played.
+    /// Build the effects for a daemon. Nothing is generated or spawned here;
+    /// the HUD check reads the plugin entry and the shell's disabled list, and
+    /// tones are produced the first time one is played.
     pub fn new(config: &Config, paths: &Paths) -> Self {
         Self {
             osd: config.osd,
+            hud: config.osd && hud::available(paths),
+            hud_live: Mutex::new(None),
+            session_hud: Mutex::new(false),
+            meter: Mutex::new(LevelMeter::new()),
+            last_level: Mutex::new(None),
             tones: config.tones,
             bin_dir: None,
             tone_bank: ToneBank::new(paths),
@@ -215,17 +239,22 @@ impl Effects {
     /// start cue.
     pub async fn listening(&self) {
         let now = self.clock.now();
-        if self.osd {
+        let hud = self.hud_ready().await;
+        *lock(&self.session_hud) = hud;
+        if self.cards_enabled() {
             {
                 let mut state = lock(&self.state);
                 state.active = Some(ActiveCard {
+                    phase: "listening",
                     message: LISTENING_MESSAGE.to_string(),
                     sent_at: now,
                 });
                 state.last_partial = None;
                 state.recording = true;
             }
-            self.send_osd(LISTENING_MESSAGE, HOLD_MS);
+            lock(&self.meter).reset();
+            *lock(&self.last_level) = None;
+            self.card("listening", LISTENING_MESSAGE, HOLD_MS, true);
         }
         self.play(Cue::Start);
     }
@@ -236,7 +265,7 @@ impl Effects {
     /// the previous partial was less than [`PARTIAL_INTERVAL`] ago the update
     /// is dropped entirely (the next one is shown instead).
     pub async fn partial(&self, text: &str) {
-        if !self.osd || text.is_empty() {
+        if !self.cards_enabled() || text.is_empty() {
             return;
         }
         let now = self.clock.now();
@@ -248,28 +277,36 @@ impl Effects {
             }
             state.last_partial = Some(now);
             state.active = Some(ActiveCard {
+                phase: "recording",
                 message: message.clone(),
                 sent_at: now,
             });
         }
-        self.send_osd(&message, HOLD_MS);
+        // The HUD's next level update carries this line, so it is not sent
+        // twice; the stock OSD has no other channel.
+        if !*lock(&self.session_hud) {
+            self.send_osd(&message, HOLD_MS);
+        }
     }
 
     /// Recording stopped and the session is finalising: show the persistent
     /// transcribing card and play the stop cue.
     pub async fn transcribing(&self) {
         let now = self.clock.now();
-        if self.osd {
+        if self.cards_enabled() {
             {
                 let mut state = lock(&self.state);
                 state.active = Some(ActiveCard {
+                    phase: "transcribing",
                     message: TRANSCRIBING_MESSAGE.to_string(),
                     sent_at: now,
                 });
                 state.last_partial = None;
                 state.recording = false;
             }
-            self.send_osd(TRANSCRIBING_MESSAGE, HOLD_MS);
+            lock(&self.meter).reset();
+            *lock(&self.last_level) = None;
+            self.card("transcribing", TRANSCRIBING_MESSAGE, HOLD_MS, true);
         }
         self.play(Cue::Stop);
     }
@@ -277,12 +314,12 @@ impl Effects {
     /// The transcript was delivered: show `Done` for 800 ms. No tone plays
     /// here; the stop cue already marked the end of the recording.
     pub async fn done(&self) {
-        self.finish(DONE_MESSAGE, DONE_MS);
+        self.finish("done", DONE_MESSAGE, DONE_MS);
     }
 
     /// The session heard nothing usable: show `No speech` for 1,200 ms.
     pub async fn no_speech(&self) {
-        self.finish(NO_SPEECH_MESSAGE, NO_SPEECH_MS);
+        self.finish("no_speech", NO_SPEECH_MESSAGE, NO_SPEECH_MS);
     }
 
     /// The session failed: show `Error` for 1,600 ms, play the error cue and
@@ -296,7 +333,7 @@ impl Effects {
     /// There is no notifications switch, so this fires even when `osd` and
     /// `tones` are both off: a failed dictation is always worth reporting.
     pub async fn error(&self, message: &str) {
-        self.finish(ERROR_MESSAGE, ERROR_MS);
+        self.finish("error", ERROR_MESSAGE, ERROR_MS);
         self.play(Cue::Error);
         self.notify_error(message);
     }
@@ -307,21 +344,54 @@ impl Effects {
     /// no recording or transcribing card is on screen, so a final `Done` card
     /// is never resurrected after its 800 ms.
     pub async fn heartbeat(&self) {
-        if !self.osd {
+        if !self.cards_enabled() {
             return;
         }
         let now = self.clock.now();
-        let message = {
+        let (phase, message) = {
             let mut state = lock(&self.state);
             match &mut state.active {
                 Some(card) if heartbeat_due(card.sent_at, now) => {
                     card.sent_at = now;
-                    card.message.clone()
+                    (card.phase, card.message.clone())
                 }
                 _ => return,
             }
         };
-        self.send_osd(&message, HOLD_MS);
+        self.card(phase, &message, HOLD_MS, true);
+    }
+
+    /// Fold one captured chunk into the HUD's voice meter.
+    ///
+    /// Called for every 100 ms chunk the session sends upstream. Without the
+    /// HUD this is a no-op, so a session never pays for a card it does not
+    /// show. The shell gets at most one update per
+    /// [`hud::LEVEL_INTERVAL`]; the panel interpolates between them.
+    pub async fn level(&self, chunk: &[i16]) {
+        if !self.hud || !*lock(&self.session_hud) {
+            return;
+        }
+        let now = self.clock.now();
+        let level = lock(&self.meter).push(chunk, now);
+        {
+            let mut last = lock(&self.last_level);
+            if (*last).is_some_and(|sent| now.saturating_duration_since(sent) < hud::LEVEL_INTERVAL)
+            {
+                return;
+            }
+            *last = Some(now);
+        }
+        let message = {
+            let state = lock(&self.state);
+            if !state.recording {
+                return;
+            }
+            match &state.active {
+                Some(card) => card.message.clone(),
+                None => return,
+            }
+        };
+        self.send_hud("recording", &message, level, HOLD_MS, false);
     }
 
     /// Push the panel document after a phase or transcript change.
@@ -354,14 +424,100 @@ impl Effects {
     }
 
     /// Clear any in-progress card and show a short final one.
-    fn finish(&self, message: &str, duration_ms: u32) {
+    fn finish(&self, phase: &'static str, message: &str, duration_ms: u32) {
         {
             let mut state = lock(&self.state);
             state.active = None;
             state.last_partial = None;
             state.recording = false;
         }
-        self.send_osd(message, duration_ms);
+        lock(&self.meter).reset();
+        *lock(&self.last_level) = None;
+        self.card(phase, message, duration_ms, false);
+    }
+
+    fn cards_enabled(&self) -> bool {
+        self.osd || self.hud
+    }
+
+    /// Show one card on the surface that is available.
+    ///
+    /// `summon` also opens (or re-opens) the HUD panel; a plain `update` only
+    /// works while it is already open. Phase changes summon so a shell restart
+    /// or a lost open recovers; level and partial updates only update.
+    fn card(&self, phase: &str, message: &str, duration_ms: u32, summon: bool) {
+        if self.hud && *lock(&self.session_hud) {
+            let level = lock(&self.meter).level();
+            self.send_hud(phase, message, level, duration_ms, summon);
+        } else {
+            self.send_osd(message, duration_ms);
+        }
+    }
+
+    fn send_hud(&self, phase: &str, message: &str, level: f32, duration_ms: u32, summon: bool) {
+        if !self.has_helper(Helper::Shell) {
+            return;
+        }
+        let Ok(document) = HudPayload::new(phase, message, level, duration_ms).to_json() else {
+            return;
+        };
+        let args = if summon {
+            vec![
+                "-q".to_string(),
+                "shell".to_string(),
+                "summon".to_string(),
+                PANEL_TARGET.to_string(),
+                document,
+            ]
+        } else {
+            vec![
+                "-q".to_string(),
+                hud::IPC_TARGET.to_string(),
+                "update".to_string(),
+                document,
+            ]
+        };
+        self.spawn_checked(Helper::Shell, &args);
+    }
+
+    /// True once the shell has answered the HUD's ping.
+    ///
+    /// A successful answer is remembered for the process; a failure is
+    /// re-checked on the next recording, so a shell that starts after the
+    /// daemon (or a plugin re-enabled later) is picked up without a restart.
+    async fn hud_ready(&self) -> bool {
+        if !self.hud {
+            return false;
+        }
+        if *lock(&self.hud_live) == Some(true) {
+            return true;
+        }
+        let ready = self.probe_hud().await;
+        *lock(&self.hud_live) = if ready { Some(true) } else { None };
+        ready
+    }
+
+    /// Ask the running shell whether the HUD panel is mounted.
+    ///
+    /// A missing or disabled plugin, a shell that is still starting and a slow
+    /// answer all mean the stock OSD shows this recording instead.
+    async fn probe_hud(&self) -> bool {
+        if !self.has_helper(Helper::Shell) {
+            return false;
+        }
+        let mut command = self.command(Helper::Shell.program());
+        command
+            .arg(hud::IPC_TARGET)
+            .arg("ping")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        match tokio::time::timeout(Duration::from_millis(400), command.output()).await {
+            Ok(Ok(output)) => {
+                output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == "ok"
+            }
+            _ => false,
+        }
     }
 
     fn send_osd(&self, message: &str, duration_ms: u32) {
@@ -526,7 +682,10 @@ impl Helper {
             Self::Notification => {
                 "omarchy-notification-send is not on PATH; notifications are disabled".to_string()
             }
-            Self::Shell => "omarchy-shell is not on PATH; the bar widget is disabled".to_string(),
+            Self::Shell => {
+                "omarchy-shell is not on PATH; the bar widget and dictation HUD are disabled"
+                    .to_string()
+            }
         }
     }
 }

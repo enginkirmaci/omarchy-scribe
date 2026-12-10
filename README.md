@@ -33,6 +33,11 @@ list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
   current phase and the last transcript in its tooltip. The daemon pushes
   state; the widget falls back to one status read on load and every 15 s so a
   dead daemon becomes "not running" instead of stale text.
+- **An animated HUD.** The same plugin draws the dictation card itself: the
+  microphone becomes a pearl braid that follows the voice, with the partial
+  tail, transcribing, done and error states in the stock OSD's colours and
+  footprint. Without the plugin Scribe keeps the stock Omarchy OSD card. See
+  [docs/hud.md](docs/hud.md).
 - **Cloud, with the cost and privacy in front.** The installer says that audio
   leaves the machine, what ElevenLabs charges, and verifies the key before
   writing anything.
@@ -144,6 +149,15 @@ The widget shows a microphone when Scribe is ready (dim when the daemon is not
 running), the urgent microphone while recording, a loading glyph while
 finalising and an alert glyph on error. Its tooltip is the last transcript,
 bounded and plain text (the bar's tooltip sink is `Text.PlainText`).
+
+The same plugin carries the animated dictation card, so `--panel` installs both
+surfaces. While recording, the card shows a pearl braid that opens with the
+microphone level instead of a static microphone glyph; partial text,
+`Transcribing…`, `Done` and `Error` follow on the same card. It is only used
+when the shell plugin is installed, enabled and running; otherwise Scribe falls
+back to `omarchy osd`. `osd = false` turns both off.
+
+![The dictation HUD in recording, partial, transcribing, done, error and listening states](docs/hud-states.png)
 
 ![Scribe bar widget in the dark theme: idle, recording, finalising, error, not running](docs/panel/states-dark.png)
 ![Scribe bar widget in a light theme: idle, recording, finalising, error, not running](docs/panel/states-light.png)

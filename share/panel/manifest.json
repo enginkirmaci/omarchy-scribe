@@ -6,10 +6,12 @@
   "author": "Scribe contributors",
   "description": "Dictation state and the last transcript",
   "kinds": [
-    "bar-widget"
+    "bar-widget",
+    "panel"
   ],
   "entryPoints": {
-    "barWidget": "BarWidget.qml"
+    "barWidget": "BarWidget.qml",
+    "panel": "hud/Hud.qml"
   },
   "barWidget": {
     "displayName": "Scribe",
@@ -17,5 +19,6 @@
     "category": "Productivity",
     "allowMultiple": false,
     "defaultSection": "right"
-  }
+  },
+  "keepLoaded": true
 }

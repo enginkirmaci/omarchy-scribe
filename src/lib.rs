@@ -9,6 +9,7 @@ pub mod config;
 pub mod daemon;
 pub mod doctor;
 pub mod effects;
+pub mod hud;
 pub mod inject;
 pub mod ipc;
 pub mod key;

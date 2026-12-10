@@ -9,6 +9,8 @@ The stock OSD remains the fallback: the daemon only uses the HUD when the plugin
 is installed, enabled, and answers its ping. A dictation therefore always has
 one card, and a missing or disabled shell plugin never hides the state.
 
+![The HUD in recording, partial, transcribing, done, error and listening states](hud-states.png)
+
 ## What it shows
 
 | Phase | Braid | Line |
