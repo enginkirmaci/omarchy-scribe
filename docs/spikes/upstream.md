@@ -35,6 +35,11 @@ body omits the repository link and offers the spec and a demo on request. T04's
 public description, and the spec is shared privately with a maintainer who asks
 for it. Gate 4 is waiting for an answer; the seven-day mark is 2026-12-17.
 
+**Update 2026-12-11:** the repository is public
+(<https://github.com/enginkirmaci/omarchy-scribe>) and v0.1.1 is released, so
+the posted body below is kept as posted; its "private repository" line no
+longer describes the project.
+
 ## Proposed title
 
 Suggestion: an opt-in cloud dictation backend (Scribe) with a user-supplied key
