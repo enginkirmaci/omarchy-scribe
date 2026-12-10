@@ -12,8 +12,11 @@ the configuration/privacy/troubleshooting docs are drafted; T04's upstream
 suggestion is posted ([#22754](https://github.com/omacom/omarchy/discussions/22754))
 and waits for an answer. T01 now has a guided recorder, a corpus checker and a
 resumable four-configuration runner, and T03's feel prototype has a preflight;
-the corpus and the three sessions are the open human work. The three-user
-onboarding test, menu/removal symmetry and packaging are next. A Phase B bar-widget
+the corpus and the three sessions are the open human work. Packaging is staged:
+a reproducible tarball, a tag workflow and an omarchy-pkgs recipe that builds
+offline (built and installed in a clean Arch container); publishing waits for a
+public tag, and the upstream menu PR for Gate 4. The three-user onboarding test
+is next. A Phase B bar-widget
 preview (T25) and its state channel are implemented: the
 light/dark and Danish/Arabic visual matrix is done, and the widget was checked
 on the live bar with a 23 ms measured push after a toggle. Phase B

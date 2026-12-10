@@ -39,5 +39,11 @@ Phase A, the invisible core:
 - `scribe doctor` recognizes the adapter forwarding the verb through its
   resolved binary (`"$scribe_bin" "$1"`), so a correct adapter no longer gets a
   false "collapsed verbs" warning.
+- A reproducible release tarball (vendored crates, fixed per-release mtime), a
+  `v*` release workflow that publishes it with a checksum, and an
+  `omarchy-pkgs` recipe that builds offline, installs the fcitx5 addon and
+  names the fcitx5 restart in its install message. The package was built and
+  installed in a clean Arch container; publishing still needs a public tag.
 
-The Phase B actions/settings/history and packaging are not in this release.
+The Phase B actions/settings/history and the published package are not in this
+release.

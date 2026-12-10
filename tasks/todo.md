@@ -1346,7 +1346,17 @@ and a build that works without the network.
 `.omarchy/package.json`
 
 **Notes:** One package, one recipe; CI reads dependencies from the recipe, so
-keep both in step.
+keep both in step. The recipe is staged in this repository because the
+`omacom/omarchy-pkgs` checkout is not present; the PR there waits for a public
+release and for T22's menu rows. `!lto` is required: makepkg's `-flto=auto`
+puts ring's pregenerated assembly into bitcode that the Rust link does not
+consume, and the package fails to link without it. `tools/package-release`
+pins `SOURCE_DATE_EPOCH` to the 0.1.0 release date so later commits do not
+change the tarball checksum; regenerate the recipe's sum if the sources under
+`src/`, `addon/`, `share/`, `bin/` or `Cargo.*` change. The release workflow
+cannot publish while the repository is private and no `v*` tag is pushed; the
+container proved install/remove, not the menu, a dictation or the addon being
+loaded.
 
 ---
 
