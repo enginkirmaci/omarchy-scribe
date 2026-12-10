@@ -29,5 +29,12 @@ Phase A, the invisible core:
   toggle reached the widget in 23 ms in the isolated push test.
 - CI for the Rust tests, clippy/rustfmt and the compile-only fcitx5 addon; the
   live API smoke test is opt-in.
+- The T01 corpus harness: a guided recorder that rejects silent and
+  out-of-range takes and writes each reference at record time, a checker that
+  verifies every WAV and reference, and a resumable runner that scores batch
+  and the three realtime configurations against the corpus.
+- A preflight for the T03 feel prototype: Node, key, `pw-record`, the fcitx5
+  addon and the default source, checked before a participant session without
+  opening the microphone.
 
 The Phase B actions/settings/history and packaging are not in this release.

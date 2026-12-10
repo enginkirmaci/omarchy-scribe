@@ -1,8 +1,9 @@
 # Committed-chunk feel — T03 / Gate 3
 
-Status: **prototype and protocol ready; three sessions pending.** The script has
-been exercised with a fake microphone, a local WebSocket server and fake
-`busctl`/`omarchy`; no participant data is committed. Gate 3 is not decided.
+Status: **prototype, preflight and protocol ready; three sessions pending.**
+The script has been exercised with a fake microphone, a local WebSocket server
+and fake `busctl`/`omarchy`; no participant data is committed. Gate 3 is not
+decided.
 
 ## Question
 
@@ -25,6 +26,11 @@ considered done.
 - drives `omarchy osd` for partials/state;
 - never paste; never use `wtype`.
 
+Before a participant sits down, `tools/spikes/feel_test.mjs --preflight`
+checks Node, the key, `pw-record`, the fcitx5 `/scribe` addon and the default
+source. It opens no microphone and makes no request, so a missing addon is
+found before the session rather than during it.
+
 ## Sessions
 
 Three participants, counterbalanced configuration order, each dictating three
@@ -37,6 +43,13 @@ Configurations:
 2. `vad`, 1.2 s threshold.
 3. `vad`, 1.5 s threshold.
 4. `turn_prediction` on `scribe_v3_live`.
+
+Each configuration is one command; record the one used next to the result:
+
+```bash
+tools/spikes/feel_test.mjs --threshold 0.8 --strategy vad \
+    --model scribe_v3_live --seconds 180
+```
 
 For each configuration record:
 

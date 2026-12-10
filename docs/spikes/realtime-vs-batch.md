@@ -1,8 +1,9 @@
 # Realtime vs batch on Turkish — T01 / Gate 1
 
-Status: **method and tools ready; corpus and runs pending (0/20 utterances).**
-No numbers below are filled in, and Gate 1 is not decided. This file is the
-place for the measurements; do not put invented values in it.
+Status: **method, corpus harness and tools ready; corpus and runs pending
+(0/20 utterances).** No numbers below are filled in, and Gate 1 is not
+decided. This file is the place for the measurements; do not put invented
+values in it.
 
 ## Question
 
@@ -21,7 +22,36 @@ batch baseline for everyday dictation.
   `{"id":"01","text":"..."}`. References are written before listening to model
   output, so the score is not fitted to the hypothesis.
 
+The sentences live in `tools/spikes/tr-utterances.tsv` (id, topic, sentence).
+`tools/spikes/record_corpus.py` shows one sentence at a time, records from the
+default PipeWire source until Ctrl-C, and writes the take and its reference
+together. It rejects a take shorter than 10 s or silent (a muted microphone),
+stops at the 25 s cap, and `--check` re-verifies every format, duration and
+reference. Because the reference is the sheet sentence, it is fixed before any
+model output exists; `--free` is there for improvised speech, where the
+reference has to be typed after the take.
+
 ## Tools
+
+Record the corpus once:
+
+```bash
+tools/spikes/record_corpus.py --list     # read the sheet before starting
+tools/spikes/record_corpus.py            # record whatever is missing
+tools/spikes/record_corpus.py --check    # formats, durations, references
+```
+
+Then one resumable command runs every take through all four configurations and
+writes the per-utterance and aggregate WER:
+
+```bash
+tools/spikes/run_t01.sh --dry-run        # the exact plan, sends nothing
+tools/spikes/run_t01.sh
+```
+
+`run_t01.sh` keeps `out/hyps-<config>.jsonl` and `out/wer-<config>.txt`,
+skips a take that already has a hypothesis, and never prints the key. The
+individual calls it makes are below, for reproducing one row by hand.
 
 Batch, one file at a time (`scribe_v3`, `language_code=tr`,
 `tag_audio_events=false`):

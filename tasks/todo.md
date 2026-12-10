@@ -93,6 +93,20 @@ throwaway tools under `tools/spikes/`; nothing here ships.
 - [ ] 20 utterances recorded by the author (10–25 s, everyday speech plus
       technical jargon), 16 kHz mono WAV, stored under
       `tools/spikes/corpus/` which is gitignored.
+- [x] `tools/spikes/tr-utterances.tsv` holds the 20 sentences (32–40 words,
+      everyday speech plus the jargon a dictation user says) and
+      `tools/spikes/record_corpus.py` records one at a time, rejects a silent
+      or out-of-range take, and writes the WAV plus its reference at record
+      time. `--check` fails on a missing take, the wrong rate/channels/width,
+      a duration outside 10–25 s, a silent take, or a missing/empty/unknown
+      reference. Exercised against a synthesised 20-take corpus and a fake
+      capture command.
+- [x] `tools/spikes/run_t01.sh` runs batch and the three realtime
+      configurations over the corpus, keeps `out/hyps-<config>.jsonl`, resumes
+      without repeating a paid call, reports WER per configuration, and
+      refuses to start on an incomplete corpus. `--dry-run` prints the exact
+      four plans. Exercised end to end with fake transcription commands that
+      return the reference (0% WER), including the resume and failure paths.
 - [x] `tools/spikes/batch_wav.sh <wav>` prints the batch transcript
       (`model_id=scribe_v3`, `tag_audio_events=false`, `language_code=tr`),
       fails loudly on non-200, and never echoes the key. Exercised against a
@@ -120,10 +134,16 @@ throwaway tools under `tools/spikes/`; nothing here ships.
 - [ ] `bash tools/spikes/batch_wav.sh tools/spikes/corpus/01.wav`
 - [ ] `node tools/spikes/realtime_wav.mjs tools/spikes/corpus/01.wav`
 - [ ] `python3 tools/spikes/wer.py tools/spikes/out/refs.jsonl tools/spikes/out/hyps.jsonl`
+- [x] `tools/spikes/record_corpus.py --check` and
+      `tools/spikes/run_t01.sh --dry-run` pass on a synthesised corpus;
+      `bash tests/shell/spikes.sh` covers the recorder, the runner, resume and
+      preflight without a microphone or a key.
 - [ ] Report reviewed by the human; numbers re-derivable from the scripts.
 
 **Files likely touched:** `tools/spikes/batch_wav.sh`,
 `tools/spikes/realtime_wav.mjs`, `tools/spikes/wer.py`,
+`tools/spikes/record_corpus.py`, `tools/spikes/run_t01.sh`,
+`tools/spikes/tr-utterances.tsv`, `tests/shell/spikes.sh`,
 `docs/spikes/realtime-vs-batch.md`, `.gitignore`
 
 **Notes:** Key comes from `$ELEVENLABS_API_KEY` or
@@ -265,6 +285,10 @@ threshold.
       `SetPreedit` (or OSD-only if preedit fails), and drives `omarchy osd`.
       Exercised with a fake `pw-record`, a local WebSocket server and fake
       `busctl`/`omarchy`; the live microphone and key still need a session.
+- [x] `tools/spikes/feel_test.mjs --preflight` checks Node, the key,
+      `pw-record`, the fcitx5 `/scribe` addon and the default source without
+      opening the microphone or calling the API. Exercised with a fake `PATH`
+      for the pass, missing-key and missing-addon paths.
 - [ ] Four configurations tested: VAD silence threshold 0.8 s, 1.2 s, 1.5 s,
       and `commit_strategy=turn_prediction` on `scribe_v3_live`.
 - [ ] Three participants, counterbalanced order, each dictating three minutes
@@ -279,11 +303,13 @@ threshold.
 
 **Verification:**
 - [ ] Three recorded sessions using the script against the live API.
+- [x] `node tools/spikes/feel_test.mjs --preflight` passes on this desktop and
+      fails loudly on a fake `PATH` without the key or the addon.
 - [ ] The report's chosen configuration is reproducible with a documented
       command line.
 
 **Files likely touched:** `tools/spikes/feel_test.mjs`,
-`docs/spikes/feel-test.md`
+`docs/spikes/feel-test.md`, `tests/shell/spikes.sh`
 
 **Notes:** This prototype is the product's interaction risk, not its code. The
 protocol and report skeleton are in `docs/spikes/feel-test.md`; the script now

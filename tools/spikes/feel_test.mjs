@@ -3,7 +3,7 @@
 //
 // Usage:
 //   tools/spikes/feel_test.mjs [--threshold 1.0] [--strategy vad|turn_prediction]
-//       [--model scribe_v3_live] [--seconds 180]
+//       [--model scribe_v3_live] [--seconds 180] [--preflight]
 //
 // This is the interaction test, not the product. It captures with pw-record,
 // streams 100 ms chunks, shows partials as fcitx5 preedit (or OSD only when
@@ -32,7 +32,7 @@ function usage(status = 2) {
   const stream = status === 0 ? process.stdout : process.stderr;
   stream.write(
     "Usage: feel_test.mjs [--threshold 1.0] [--strategy vad|turn_prediction]\n" +
-      "                    [--model scribe_v3_live] [--seconds 180]\n",
+      "                    [--model scribe_v3_live] [--seconds 180] [--preflight]\n",
   );
   process.exit(status);
 }
@@ -64,6 +64,7 @@ function parseArgs(argv) {
     threshold: 1.0,
     strategy: "vad",
     seconds: 180,
+    preflight: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -84,6 +85,9 @@ function parseArgs(argv) {
       case "--seconds":
         options.seconds = Number(argv[++i]);
         break;
+      case "--preflight":
+        options.preflight = true;
+        break;
       default:
         usage();
     }
@@ -98,6 +102,88 @@ function parseArgs(argv) {
     throw new Error("--seconds must be positive");
   }
   return options;
+}
+
+function commandExists(name) {
+  return spawnSync("sh", ["-c", `command -v ${name}`], { stdio: "ignore" }).status === 0;
+}
+
+// Check everything a session depends on before a participant sits down, so a
+// missing addon or a muted source does not waste the session. Nothing here
+// opens the microphone or talks to the API.
+function preflight(options) {
+  const lines = [];
+  const failures = [];
+  const record = (ok, label, detail = "", required = true) => {
+    lines.push(`  ${ok ? "ok  " : required ? "FAIL" : "warn"}  ${label}${detail ? `: ${detail}` : ""}`);
+    if (!ok && required) failures.push(label);
+  };
+
+  record(
+    Number(process.versions.node.split(".")[0]) >= 22,
+    "Node.js >= 22 for the built-in WebSocket",
+    process.versions.node,
+  );
+  const token = process.env.ELEVENLABS_TOKEN?.trim() || "";
+  const key = token ? "" : readKey();
+  record(
+    Boolean(token || key),
+    "ElevenLabs key",
+    token
+      ? "single-use token in ELEVENLABS_TOKEN"
+      : key
+        ? "ELEVENLABS_API_KEY or a config key file"
+        : "not in ELEVENLABS_API_KEY, ~/.config/omarchy-scribe/api-key or ~/.config/elevenlabs/api-key",
+  );
+  const hasPwRecord = commandExists("pw-record");
+  record(
+    hasPwRecord,
+    "pw-record",
+    hasPwRecord ? "" : "not on PATH; install pipewire-tools",
+  );
+  if (commandExists("busctl")) {
+    const probe = spawnSync(
+      "busctl",
+      ["--user", "introspect", "org.fcitx.Fcitx5", "/scribe"],
+      { encoding: "utf8" },
+    );
+    const ready = probe.status === 0 && /CommitString/.test(probe.stdout || "");
+    record(
+      ready,
+      "fcitx5 /scribe addon",
+      ready
+        ? "CommitString is exported"
+        : "not reachable; install or restart it with bin/install",
+    );
+  } else {
+    record(false, "busctl", "not on PATH");
+  }
+  const hasOmarchy = commandExists("omarchy");
+  record(hasOmarchy, "omarchy (OSD)", hasOmarchy ? "" : "partials will not appear on screen", false);
+  if (commandExists("pactl")) {
+    const source = spawnSync("pactl", ["get-default-source"], { encoding: "utf8" });
+    const name = (source.stdout || "").trim();
+    record(
+      source.status === 0 && Boolean(name),
+      "default microphone",
+      name || "none; is PipeWire running?",
+      false,
+    );
+  } else {
+    lines.push("  skip  default microphone: pactl is not installed");
+  }
+
+  process.stdout.write(`preflight for the T03 feel test\n${lines.join("\n")}\n`);
+  if (failures.length > 0) {
+    process.stdout.write(`\n${failures.length} required check(s) failed; fix them before a session.\n`);
+    return 1;
+  }
+  process.stdout.write(
+    "\nAll required checks passed. A session would run:\n" +
+      `  node tools/spikes/feel_test.mjs --threshold ${options.threshold} ` +
+      `--strategy ${options.strategy} --model ${options.model}\n`,
+  );
+  return 0;
 }
 
 function fcitx(method, text) {
@@ -120,6 +206,7 @@ function osd(message) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.preflight) process.exit(preflight(options));
   const token = process.env.ELEVENLABS_TOKEN?.trim() || "";
   const key = token ? "" : readKey();
   if (!token && !key) {
