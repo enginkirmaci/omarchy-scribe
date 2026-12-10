@@ -1,7 +1,8 @@
 # Committed-chunk feel — T03 / Gate 3
 
-Status: **protocol ready; prototype script and three sessions pending.**
-No participant data is committed. Gate 3 is not decided.
+Status: **prototype and protocol ready; three sessions pending.** The script has
+been exercised with a fake microphone, a local WebSocket server and fake
+`busctl`/`omarchy`; no participant data is committed. Gate 3 is not decided.
 
 ## Question
 
@@ -12,16 +13,16 @@ considered done.
 
 ## Prototype
 
-`tools/spikes/feel_test.mjs` is still to be written. It must:
+`tools/spikes/feel_test.mjs` implements the prototype. It:
 
-- capture with `pw-record --rate 16000 --channels 1 --raw --format s16
+- captures with `pw-record --rate 16000 --channels 1 --raw --format s16
   --latency 20ms -` (long options only);
-- stream to Realtime with `pcm_16000`, `language_code=tr` and the chosen
+- streams to Realtime with `pcm_16000`, `language_code=tr` and the chosen
   commit strategy;
-- type committed segments through the fcitx5 `/scribe` D-Bus addon (the T02c
-  path); show the partial tail with `SetPreedit`, or OSD-only if preedit
+- types committed segments through the fcitx5 `/scribe` D-Bus addon (the T02c
+  path); shows the partial tail with `SetPreedit`, or OSD-only if preedit
   fails;
-- drive `omarchy osd` for partials/state;
+- drives `omarchy osd` for partials/state;
 - never paste; never use `wtype`.
 
 ## Sessions
