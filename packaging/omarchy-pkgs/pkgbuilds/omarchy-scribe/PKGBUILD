@@ -22,7 +22,7 @@ options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
 # Checksum of the reproducible tarball built by tools/package-release at the
 # v0.1.0 tag; regenerate it before publishing to omarchy-pkgs if the tag moves.
-sha256sums=('04075c1bc188e3bd2e95686658805cf7d7887ba26a2617709dfcee36165e504a')
+sha256sums=('66726d2e5121053c20a9edfd7c84eaed5e2eb89496ccf012cb38d117cdcc37e2')
 
 build() {
     cd "$pkgname-$pkgver"
