@@ -48,6 +48,7 @@ pub struct Paths {
     pub key_file: PathBuf,
     pub legacy_key_file: PathBuf,
     pub state_dir: PathBuf,
+    pub data_dir: PathBuf,
     pub runtime_dir: Option<PathBuf>,
     pub language_file: PathBuf,
 }
@@ -68,6 +69,11 @@ impl Paths {
             .unwrap_or_else(|| home.join(".local/state"));
         let config_dir = config_home.join("omarchy-scribe");
         let state_dir = state_home.join("omarchy-scribe");
+        let data_home = env
+            .get("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".local/share"));
+        let data_dir = data_home.join("omarchy-scribe");
         let language_file = env
             .get("OMARCHY_LANGUAGE_FILE")
             .map(PathBuf::from)
@@ -81,6 +87,7 @@ impl Paths {
             config_home,
             config_dir,
             state_dir,
+            data_dir,
             runtime_dir,
             language_file,
         })
@@ -88,6 +95,11 @@ impl Paths {
 
     pub fn recordings_dir(&self) -> PathBuf {
         self.state_dir.join("recordings")
+    }
+
+    /// The dictation history file, under `$XDG_DATA_HOME`.
+    pub fn history_file(&self) -> PathBuf {
+        self.data_dir.join(crate::history::FILE_NAME)
     }
 }
 
@@ -101,6 +113,7 @@ mod tests {
             ("HOME", "/home/u"),
             ("XDG_CONFIG_HOME", "/cfg"),
             ("XDG_STATE_HOME", "/state"),
+            ("XDG_DATA_HOME", "/data"),
             ("XDG_RUNTIME_DIR", "/run/u"),
         ]);
         let paths = Paths::discover(&env).unwrap();
@@ -114,6 +127,10 @@ mod tests {
             PathBuf::from("/cfg/elevenlabs/api-key")
         );
         assert_eq!(paths.state_dir, PathBuf::from("/state/omarchy-scribe"));
+        assert_eq!(
+            paths.history_file(),
+            PathBuf::from("/data/omarchy-scribe/history.json")
+        );
         assert_eq!(paths.language_file, PathBuf::from("/cfg/omarchy/language"));
         assert_eq!(paths.runtime_dir, Some(PathBuf::from("/run/u")));
         assert_eq!(
@@ -133,6 +150,10 @@ mod tests {
         assert_eq!(
             paths.state_dir,
             PathBuf::from("/home/u/.local/state/omarchy-scribe")
+        );
+        assert_eq!(
+            paths.history_file(),
+            PathBuf::from("/home/u/.local/share/omarchy-scribe/history.json")
         );
         assert_eq!(
             paths.language_file,

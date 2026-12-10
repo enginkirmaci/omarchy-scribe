@@ -75,6 +75,8 @@ pub mod ids {
     pub const ADAPTER_VERBS: &str = "adapter_verbs";
     pub const LANGUAGE: &str = "language";
     pub const SPOOL: &str = "spool";
+    /// The dictation history file (T27).
+    pub const HISTORY: &str = "history";
 }
 
 /// Above this the spool earns a warning: takes are kept until the user acts.
@@ -358,6 +360,7 @@ pub async fn check(env: &Env, options: &Options) -> Report {
 
     checks.push(language_check(&config, &paths));
     checks.push(spool_check(&paths));
+    checks.push(history_check(&paths));
 
     let mut report = Report::new(checks);
     if let Some(key) = &loaded.key {
@@ -1528,6 +1531,60 @@ fn spool_check(paths: &Paths) -> Check {
             detail,
             "failed takes stay here until `scribe retry-last` or you delete them",
         )
+    }
+}
+
+fn history_check(paths: &Paths) -> Check {
+    let path = paths.history_file();
+    let metadata = match fs::metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Check::ok(
+                ids::HISTORY,
+                format!("history: empty (no dictations yet) at {}", path.display()),
+                "`scribe history` lists it; `history = false` stops writing it",
+            );
+        }
+        Err(error) => {
+            return Check::warn(
+                ids::HISTORY,
+                format!("cannot read the history file {}: {error}", path.display()),
+                "check the permissions on the data directory; it should be 0700",
+            );
+        }
+        Ok(metadata) => metadata,
+    };
+
+    use std::os::unix::fs::PermissionsExt;
+    let mode = metadata.permissions().mode() & 0o777;
+    match crate::history::inspect(&path) {
+        Ok(entries) => {
+            let detail = format!(
+                "history: {entries} entr{} at {}",
+                if entries == 1 { "y" } else { "ies" },
+                path.display()
+            );
+            if mode & 0o077 != 0 {
+                Check::warn(
+                    ids::HISTORY,
+                    format!("{detail}; mode {mode:o} is readable by group/other"),
+                    format!("chmod 600 {}", path.display()),
+                )
+            } else {
+                Check::ok(
+                    ids::HISTORY,
+                    detail,
+                    "`scribe history` lists it, `scribe history clear --yes` removes it",
+                )
+            }
+        }
+        Err(error) => Check::warn(
+            ids::HISTORY,
+            format!("history: {error}"),
+            format!(
+                "the daemon keeps the unreadable file as {}.bak and starts a new one",
+                path.display()
+            ),
+        ),
     }
 }
 

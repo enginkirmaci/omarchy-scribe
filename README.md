@@ -195,7 +195,17 @@ reports that without editing it.
 | `scribe verify-key` | Upload 0.4 s of silence to prove the key works. |
 | `scribe config path` / `check` | Print resolved paths / parse the config and show key presence. |
 | `scribe transcribe --file <wav>` | Batch or realtime file transcription for debugging and measurement. |
+| `scribe history [--json] [--limit N]` | The last dictations from `history.json`, newest first (`--limit 0` for all). |
+| `scribe history search <text> [--json]` | Search the history text; `İ/ı` and `I/i` are folded together. |
+| `scribe history clear --yes` | Empty the history file. |
 | `scribe quit` | Ask the running daemon to exit. |
+
+Each finished dictation is appended to
+`~/.local/share/omarchy-scribe/history.json` (0600 in a 0700 directory) with its
+text, model, language and timestamps. It keeps 30 days or 1,000 entries by
+default (`history`, `history_retention_days`, `history_retention_entries` in
+[docs/configuration.md](docs/configuration.md)); `scribe history clear --yes`
+removes it, and no audio path is ever written there.
 
 ## How text reaches the app
 

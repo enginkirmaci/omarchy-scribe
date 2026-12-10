@@ -184,6 +184,10 @@ impl Fixture {
     fn recordings_dir(&self) -> PathBuf {
         self.state_home.join("omarchy-scribe/recordings")
     }
+
+    fn history_file(&self) -> PathBuf {
+        self.home.join(".local/share/omarchy-scribe/history.json")
+    }
 }
 
 fn systemctl_script(fcitx: &str, scribe: &str) -> String {
@@ -678,6 +682,47 @@ async fn doctor_reports_the_language_and_spool_size() {
     assert_eq!(spool.level, Level::Warn, "{}", spool.message);
     assert!(spool.message.contains("3 file(s)"), "{}", spool.message);
     assert!(spool.hint.contains("retry-last"), "{}", spool.hint);
+}
+
+#[tokio::test]
+async fn doctor_reports_the_history_file_and_its_mode() {
+    use scribe::history::{Entry, History};
+
+    let fixture = Fixture::new();
+    let file = fixture.history_file();
+    let (mut history, warnings) = History::open(&file);
+    assert!(warnings.is_empty());
+    history
+        .append_with(
+            Entry::finished(
+                "scribe_v3_live",
+                "tr",
+                "merhaba",
+                std::time::Duration::from_secs(1),
+                scribe::history::now_ms(),
+            ),
+            30,
+            1_000,
+            scribe::history::now_ms(),
+        )
+        .unwrap();
+
+    let report = doctor::check(&fixture.env(), &Options::default()).await;
+    let check = report.get(ids::HISTORY).unwrap();
+    assert_eq!(check.level, Level::Ok, "{}", check.message);
+    assert!(check.message.contains("1 entry"), "{}", check.message);
+
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    let report = doctor::check(&fixture.env(), &Options::default()).await;
+    let check = report.get(ids::HISTORY).unwrap();
+    assert_eq!(check.level, Level::Warn, "{}", check.message);
+    assert!(check.hint.contains("chmod 600"), "{}", check.hint);
+
+    fs::write(&file, b"{broken").unwrap();
+    let report = doctor::check(&fixture.env(), &Options::default()).await;
+    let check = report.get(ids::HISTORY).unwrap();
+    assert_eq!(check.level, Level::Warn, "{}", check.message);
+    assert!(check.hint.contains(".bak"), "{}", check.hint);
 }
 
 #[tokio::test]

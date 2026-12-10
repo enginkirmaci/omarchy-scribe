@@ -224,6 +224,11 @@ pub trait SessionEffects {
     async fn partial(&mut self, text: &str);
     async fn transcribing(&mut self);
     async fn done(&mut self);
+    /// Record a finished dictation in the history file, when it is enabled.
+    ///
+    /// Called once per session that produced text, before `done`. A fake
+    /// effects value has no history, so the default is a no-op.
+    async fn history(&mut self, _text: &str, _duration: Duration) {}
     async fn no_speech(&mut self);
     async fn error(&mut self, message: &str);
     async fn heartbeat(&mut self);
@@ -301,6 +306,10 @@ impl SessionEffects for crate::effects::Effects {
 
     async fn done(&mut self) {
         crate::effects::Effects::done(self).await;
+    }
+
+    async fn history(&mut self, text: &str, duration: Duration) {
+        crate::effects::Effects::history(self, text, duration).await;
     }
 
     async fn no_speech(&mut self) {
@@ -605,6 +614,12 @@ where
             .as_deref()
             .is_some_and(|text| !text.trim().is_empty());
         if has_text {
+            let text = self.last_transcript.clone().unwrap_or_default();
+            let duration = self
+                .started
+                .map(|start| start.elapsed())
+                .unwrap_or_default();
+            self.effects.history(&text, duration).await;
             self.effects.done().await;
         } else {
             self.effects.no_speech().await;

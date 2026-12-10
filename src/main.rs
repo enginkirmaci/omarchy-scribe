@@ -28,6 +28,9 @@ fn main() -> ExitCode {
                  \x20      scribe doctor [--json] [--online]\n\
                  \x20      scribe retry-last | verify-key\n\
                  \x20      scribe config path|check\n\
+                 \x20      scribe history [--json] [--limit N]\n\
+                 \x20      scribe history search <text> [--json]\n\
+                 \x20      scribe history clear --yes\n\
                  \x20      scribe transcribe --file <wav> [--mode batch|realtime]\n\
                  \x20             [--json] [--events] [--pace realtime|none]\n\n\
                  Dictation commands talk to the running daemon over its local socket.",
@@ -55,11 +58,12 @@ fn main() -> ExitCode {
         Some("retry-last") => retry_last_command(),
         Some("verify-key") => verify_key_command(),
         Some("config") => config_command(args),
+        Some("history") => history_command(args),
         Some("transcribe") => transcribe_command(args),
         Some(other) => {
             eprintln!("scribe: unknown argument `{other}`");
             eprintln!(
-                "Usage: scribe [--version] [--help] [daemon] [toggle|start|stop|status [--json]|quit] [config path|check] [transcribe ...]"
+                "Usage: scribe [--version] [--help] [daemon] [toggle|start|stop|status [--json]|quit] [config path|check] [history ...] [transcribe ...]"
             );
             ExitCode::from(2)
         }
@@ -380,6 +384,119 @@ fn transcribe_setup_failure(options: &scribe::transcribe::Options, error: String
     }
     eprintln!("scribe: {error}");
     ExitCode::FAILURE
+}
+
+const HISTORY_USAGE: &str = "Usage: scribe history [--json] [--limit N]\n\
+       scribe history search <text> [--json] [--limit N]\n\
+       scribe history clear [--yes]";
+
+/// `scribe history`: read, search or clear the JSON history file.
+///
+/// Reads never rewrite the file; `clear` is the only mutation and needs
+/// `--yes` so a shell completion cannot wipe it by accident.
+fn history_command(mut args: impl Iterator<Item = String>) -> ExitCode {
+    let mut rest: Vec<String> = args.by_ref().collect();
+    if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{HISTORY_USAGE}");
+        return ExitCode::SUCCESS;
+    }
+
+    let json = rest.iter().any(|arg| arg == "--json");
+    rest.retain(|arg| arg != "--json");
+
+    let mut limit = 20usize;
+    let mut index = 0;
+    while index < rest.len() {
+        if rest[index] == "--limit" {
+            let Some(value) = rest.get(index + 1) else {
+                eprintln!("scribe: --limit needs a number");
+                return ExitCode::from(2);
+            };
+            limit = match value.parse() {
+                Ok(value) => value,
+                Err(_) => {
+                    eprintln!("scribe: --limit `{value}` is not a number");
+                    return ExitCode::from(2);
+                }
+            };
+            rest.drain(index..=index + 1);
+            continue;
+        }
+        index += 1;
+    }
+
+    let paths = match Paths::discover(&Env::from_process()) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::from(1);
+        }
+    };
+    let (mut history, warnings) = scribe::history::History::open(paths.history_file());
+    for warning in warnings {
+        eprintln!("scribe: {warning}");
+    }
+
+    let action = rest.first().map(String::as_str);
+    match action {
+        Some("clear") => {
+            if !rest.iter().any(|arg| arg == "--yes") {
+                println!("This removes {} history entries.", history.len());
+                println!("Run `scribe history clear --yes` to confirm.");
+                return ExitCode::SUCCESS;
+            }
+            match history.clear() {
+                Ok(()) => {
+                    println!("history cleared");
+                    ExitCode::SUCCESS
+                }
+                Err(error) => {
+                    eprintln!("scribe: cannot clear the history: {error}");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        Some("search") => {
+            let query = rest[1..].join(" ");
+            if query.trim().is_empty() {
+                eprintln!("scribe: history search needs a text");
+                eprintln!("{HISTORY_USAGE}");
+                return ExitCode::from(2);
+            }
+            let found = history.search(&query);
+            print_entries(&found, limit, json);
+            ExitCode::SUCCESS
+        }
+        Some(other) => {
+            eprintln!("scribe: unknown history argument `{other}`");
+            eprintln!("{HISTORY_USAGE}");
+            ExitCode::from(2)
+        }
+        None => {
+            let entries: Vec<&scribe::history::Entry> = history.entries().iter().rev().collect();
+            print_entries(&entries, limit, json);
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+fn print_entries(entries: &[&scribe::history::Entry], limit: usize, json: bool) {
+    let limit = if limit == 0 { entries.len() } else { limit };
+    let selected: Vec<&scribe::history::Entry> = entries.iter().take(limit).copied().collect();
+    if json {
+        match serde_json::to_string_pretty(&selected) {
+            Ok(text) => println!("{text}"),
+            Err(error) => eprintln!("scribe: cannot render the history: {error}"),
+        }
+        return;
+    }
+    if selected.is_empty() {
+        println!("no dictations yet");
+        return;
+    }
+    for entry in selected {
+        println!("{}", scribe::history::render_line(entry));
+    }
 }
 
 fn config_command(mut args: impl Iterator<Item = String>) -> ExitCode {

@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::config::Config;
+use crate::history::{self, Entry, History};
 use crate::hud::{self, HudPayload, LevelMeter};
 use crate::panel::{PANEL_TARGET, PanelState};
 use crate::paths::Paths;
@@ -91,6 +92,7 @@ static PW_PLAY_WARNED: AtomicBool = AtomicBool::new(false);
 static NOTIFICATION_WARNED: AtomicBool = AtomicBool::new(false);
 static TONES_WARNED: AtomicBool = AtomicBool::new(false);
 static SHELL_WARNED: AtomicBool = AtomicBool::new(false);
+static HISTORY_WARNED: AtomicBool = AtomicBool::new(false);
 
 /// Monotonic clock used for the OSD throttle and heartbeat.
 ///
@@ -108,6 +110,14 @@ pub struct SystemClock;
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
         Instant::now()
+    }
+}
+
+/// Announce a history problem once per process: a missing or corrupt file is
+/// not worth a line per dictation.
+fn warn_history(message: &str) {
+    if !HISTORY_WARNED.swap(true, Ordering::Relaxed) {
+        eprintln!("scribe: {message}");
     }
 }
 
@@ -184,7 +194,20 @@ pub struct Effects {
     state: Mutex<CardState>,
     panel_manifest: PathBuf,
     last_panel: Mutex<Option<String>>,
+    history: Option<HistorySink>,
     warnings: Mutex<Vec<String>>,
+}
+
+/// Where a finished dictation is recorded, and with which retention.
+///
+/// Built once from [`Config`] and [`Paths`]; `None` when `history = false`.
+#[derive(Debug, Clone)]
+struct HistorySink {
+    path: PathBuf,
+    retention_days: u64,
+    retention_entries: usize,
+    model: String,
+    language: String,
 }
 
 impl Effects {
@@ -192,6 +215,15 @@ impl Effects {
     /// the HUD check reads the plugin entry and the shell's disabled list, and
     /// tones are produced the first time one is played.
     pub fn new(config: &Config, paths: &Paths) -> Self {
+        let history = config.history.then(|| HistorySink {
+            path: paths.history_file(),
+            retention_days: config.history_retention_days,
+            retention_entries: config.history_retention_entries,
+            model: config.model.clone(),
+            language: config
+                .resolved_language(paths)
+                .unwrap_or_else(|| "auto".to_string()),
+        });
         Self {
             osd: config.osd,
             hud: config.osd && hud::available(paths),
@@ -208,6 +240,7 @@ impl Effects {
                 .config_home
                 .join("omarchy/plugins/scribe.panel/manifest.json"),
             last_panel: Mutex::new(None),
+            history,
             warnings: Mutex::new(Vec::new()),
         }
     }
@@ -233,6 +266,41 @@ impl Effects {
     /// without parsing logs.
     pub fn take_warnings(&self) -> Vec<String> {
         std::mem::take(&mut *lock(&self.warnings))
+    }
+
+    /// Append a finished dictation to the history file.
+    ///
+    /// Disabled with `history = false`, and a session without text writes
+    /// nothing. A read/write failure is announced once and never fails the
+    /// dictation; the transcript was already delivered.
+    pub async fn history(&self, text: &str, duration: Duration) {
+        let Some(sink) = &self.history else {
+            return;
+        };
+        if text.trim().is_empty() {
+            return;
+        }
+
+        let (mut history, warnings) = History::open(&sink.path);
+        for warning in warnings {
+            warn_history(&warning);
+        }
+        let entry = Entry::finished(
+            &sink.model,
+            &sink.language,
+            text,
+            duration,
+            history::now_ms(),
+        );
+        let now = history::now_ms();
+        if let Err(error) =
+            history.append_with(entry, sink.retention_days, sink.retention_entries, now)
+        {
+            warn_history(&format!(
+                "cannot write the dictation history {}: {error}",
+                sink.path.display()
+            ));
+        }
     }
 
     /// Start of a recording: show the persistent listening card and play the
