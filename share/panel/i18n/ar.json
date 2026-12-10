@@ -1,0 +1,9 @@
+{
+  "state.notRunning": "Scribe لا يعمل",
+  "state.idle": "Scribe جاهز",
+  "state.connecting": "Scribe يتصل",
+  "state.recording": "Scribe يستمع",
+  "state.finalising": "Scribe يفرّغ النص",
+  "state.error": "وقع خطأ في Scribe",
+  "tooltip.last": "آخر نص: %1"
+}

@@ -1,0 +1,442 @@
+#!/bin/bash
+
+# omarchy:summary=Install and configure Scribe dictation
+# omarchy:args=[--yes] [--inject auto|live|deferred] [--panel|--no-panel]
+
+set -euo pipefail
+umask 077
+
+# This is a user-level installer: the package has already put the binary, the
+# adapter and the user unit in place. It takes the user's key, proves it works,
+# and makes Scribe the selected backend. It never writes outside the home
+# directory, never edits a keybinding, and never prints the key back.
+
+usage() {
+    cat <<'EOF'
+Usage: omarchy-install-dictation-scribe [--yes] [--inject auto|live|deferred]
+                                        [--panel|--no-panel]
+
+Verifies an ElevenLabs API key, writes it for the Scribe daemon, enables the
+user unit and selects Scribe as the Omarchy dictation backend.
+
+  --yes       never prompt; a missing key is an error and auto is written
+  --inject    typing mode for a new config: auto (default), live or deferred
+  --panel     install the Scribe bar widget
+  --no-panel  do not install it; the default asks when run in a terminal
+
+The key is looked up in $ELEVENLABS_API_KEY, then
+~/.config/omarchy-scribe/api-key, then a hidden prompt. The key is verified
+against ElevenLabs before anything is written.
+EOF
+}
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() {
+    printf 'omarchy-install-dictation-scribe: %s\n' "$*" >&2
+    exit 1
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+
+yes=0
+inject=""
+panel=ask
+while (($# > 0)); do
+    case $1 in
+    --yes) yes=1 ;;
+    --inject)
+        (($# >= 2)) || {
+            usage >&2
+            exit 2
+        }
+        inject=$2
+        shift
+        ;;
+    --inject=*) inject=${1#--inject=} ;;
+    --panel) panel=yes ;;
+    --no-panel) panel=no ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        printf 'omarchy-install-dictation-scribe: unknown argument `%s`\n' "$1" >&2
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
+done
+
+case $inject in
+"" | auto | live | deferred) ;;
+*)
+    printf 'omarchy-install-dictation-scribe: --inject must be auto, live or deferred\n' >&2
+    exit 2
+    ;;
+esac
+
+home=${HOME:-}
+[[ -n $home ]] || die "HOME is not set"
+config_home=${XDG_CONFIG_HOME:-$home/.config}
+config_dir=$config_home/omarchy-scribe
+config_file=$config_dir/config.toml
+key_file=$config_dir/api-key
+state_file=$config_dir/installed-state
+dictation_file=$config_home/omarchy/defaults/dictation
+plugin_dir=$config_home/omarchy/plugins/scribe.panel
+
+say "Scribe sends the audio it records to ElevenLabs for transcription."
+say "Audio leaves this machine; it is not transcribed locally."
+say "ElevenLabs cloud transcription costs \$0.22 per audio hour for realtime"
+say "and \$0.20 per audio hour for batch, checked 2026-11-17."
+say "Pricing: https://elevenlabs.io/pricing"
+say "The key check uploads 0.4 seconds of silence (about \$0.00002)."
+say ""
+
+# --- prerequisites ---------------------------------------------------------
+
+scribe=$(command -v scribe 2>/dev/null) ||
+    die "scribe is not on PATH; install the omarchy-scribe package first"
+[[ -x $scribe ]] || die "scribe at $scribe is not executable"
+
+require() {
+    local name=$1 why=$2
+    have "$name" || die "missing $name; $why"
+}
+require pw-record "it is the recorder Scribe uses"
+require wl-copy "Scribe needs it to put text on the clipboard"
+require omarchy-dictation-use "it selects the Omarchy dictation backend"
+require systemctl "the user unit cannot be enabled without it"
+
+if ! have omarchy-clipboard-paste-text; then
+    warn "omarchy-clipboard-paste-text is missing; Scribe will fall back to wl-copy and Hyprland's paste dispatcher."
+fi
+if ! have hyprctl; then
+    warn "hyprctl is missing; the dictation keybindings cannot be checked from here."
+else
+    if binds=$(hyprctl -j binds 2>/dev/null) && grep -q 'omarchy-dictation' <<<"$binds"; then
+        say "Dictation keybindings: found the Omarchy dictation binds."
+    else
+        warn "hyprctl -j binds did not show the Omarchy dictation binds; they appear after the Hyprland config reload."
+    fi
+fi
+if ! have omarchy-i18n; then
+    warn "omarchy-i18n is missing; the ready notification uses English text."
+fi
+if ! have omarchy-restart-hyprctl; then
+    warn "omarchy-restart-hyprctl is missing; reload Hyprland yourself after the backend changes."
+fi
+
+panel_source=""
+for candidate in \
+    "${SCRIBE_PANEL_SOURCE:-}" \
+    "$home/.local/share/omarchy-scribe/panel" \
+    "/usr/share/omarchy-scribe/panel" \
+    "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/share/panel"; do
+    if [[ -n $candidate && -f $candidate/manifest.json ]]; then
+        panel_source=$candidate
+        break
+    fi
+done
+
+# --- live typing probe -----------------------------------------------------
+
+probe_addon() {
+    have busctl || return 1
+    local output
+    output=$(busctl --user introspect org.fcitx.Fcitx5 /scribe 2>/dev/null) || return 1
+    grep -q 'io.github.omarchy.Scribe1' <<<"$output"
+}
+
+fcitx_unit=0
+if systemctl --user cat omarchy-fcitx5.service >/dev/null 2>&1; then
+    fcitx_unit=1
+fi
+
+addon=0
+if probe_addon; then
+    addon=1
+    say "Live typing: the /scribe fcitx5 addon is loaded."
+else
+    if ((fcitx_unit)); then
+        say "Live typing addon not loaded; restarting fcitx5 once..."
+        if systemctl --user restart omarchy-fcitx5.service; then
+            attempts=${SCRIBE_INSTALL_PROBE_ATTEMPTS:-20}
+            delay=${SCRIBE_INSTALL_PROBE_DELAY:-0.25}
+            for ((attempt = 0; attempt < attempts; attempt++)); do
+                if probe_addon; then
+                    addon=1
+                    break
+                fi
+                sleep "$delay"
+            done
+        else
+            warn "could not restart omarchy-fcitx5.service."
+        fi
+    else
+        warn "omarchy-fcitx5.service is not installed; live typing is unavailable."
+    fi
+    if ((addon)); then
+        say "Live typing: the /scribe fcitx5 addon loaded after the restart."
+    fi
+fi
+
+if [[ $inject == live ]] && ((addon == 0)); then
+    die "live typing needs the system-wide fcitx5 addon, and /scribe is not on the session bus; install the package or choose auto/deferred"
+fi
+
+if ((addon)); then
+    say ""
+    say "The three typing modes:"
+    say "  auto      live typing through fcitx5 when it can reach the focused field,"
+    say "            otherwise one clipboard paste when recording stops (default)."
+    say "  live      only live typing; a window with no input context gets a copy,"
+    say "            never a paste into whichever window is focused later."
+    say "  deferred  always one paste when recording stops."
+else
+    say ""
+    say "The three typing modes:"
+    say "  auto      live typing through fcitx5 when its addon is loaded, otherwise"
+    say "            one clipboard paste when recording stops (default)."
+    say "  live      only live typing; it needs the system-wide fcitx5 addon."
+    say "  deferred  always one paste when recording stops."
+    warn "The /scribe addon is not loaded, so auto and deferred both paste."
+fi
+
+desired_inject=${inject:-auto}
+if [[ $desired_inject == auto ]]; then
+    say "Typing mode: auto (override with --inject live|deferred)."
+else
+    say "Typing mode: $desired_inject."
+fi
+say ""
+
+# --- key -------------------------------------------------------------------
+
+key=""
+source=""
+if [[ -n ${ELEVENLABS_API_KEY:-} ]]; then
+    key=$ELEVENLABS_API_KEY
+    source="\$ELEVENLABS_API_KEY"
+elif [[ -s $key_file ]]; then
+    key=$(<"$key_file")
+    source=$key_file
+fi
+
+# A trailing CR survives command substitution on a file written on Windows.
+key=${key//$'\r'/}
+key=${key#"${key%%[![:space:]]*}"}
+key=${key%"${key##*[![:space:]]}"}
+
+if [[ -z $key ]]; then
+    if ((yes)); then
+        die "no API key found; set ELEVENLABS_API_KEY or write $key_file before using --yes"
+    fi
+    printf 'ElevenLabs API key (input hidden): ' >&2
+    if ! IFS= read -rsp '' key; then
+        printf '\n' >&2
+        die "no API key entered"
+    fi
+    printf '\n' >&2
+    key=${key//$'\r'/}
+    key=${key#"${key%%[![:space:]]*}"}
+    key=${key%"${key##*[![:space:]]}"}
+    [[ -n $key ]] || die "the API key is empty"
+    source="the hidden prompt"
+fi
+
+say "Using the API key from $source."
+verify_output=""
+if verify_output=$(ELEVENLABS_API_KEY="$key" "$scribe" verify-key 2>&1); then
+    say "Key verified with ElevenLabs."
+else
+    reason=$(printf '%s\n' "$verify_output" | awk 'NF { line = $0 } END { print line }')
+    die "ElevenLabs rejected the key: ${reason:-verification failed}; nothing was changed"
+fi
+
+# --- write the user's state ------------------------------------------------
+
+mkdir -p "$config_dir"
+chmod 700 "$config_dir"
+
+temp_files=()
+cleanup() {
+    ((${#temp_files[@]} == 0)) || rm -f -- "${temp_files[@]}"
+}
+trap cleanup EXIT
+
+write_key() {
+    local temp
+    temp=$(mktemp "$config_dir/.api-key.XXXXXX")
+    temp_files+=("$temp")
+    printf '%s\n' "$key" >"$temp"
+    install -m 600 -- "$temp" "$key_file"
+    rm -f -- "$temp"
+}
+
+if [[ -f $key_file ]]; then
+    old_key=$(<"$key_file")
+    old_key=${old_key//$'\r'/}
+    old_key=${old_key%"${old_key##*[![:space:]]}"}
+else
+    old_key=""
+fi
+if [[ $old_key == "$key" ]]; then
+    chmod 600 "$key_file"
+    say "Kept the existing key file (mode 600)."
+else
+    write_key
+    say "Wrote the key to $key_file (mode 600)."
+fi
+
+config_created=0
+if [[ ! -e $config_file ]]; then
+    config_temp=$(mktemp "$config_dir/.config.toml.XXXXXX")
+    temp_files+=("$config_temp")
+    cat >"$config_temp" <<EOF
+# Scribe configuration. See README.md for every setting.
+# auto uses live fcitx5 typing when the addon can reach the focused field,
+# and one clipboard paste otherwise.
+inject = "$desired_inject"
+EOF
+    install -m 600 -- "$config_temp" "$config_file"
+    rm -f -- "$config_temp"
+    config_created=1
+    say "Created $config_file with inject = \"$desired_inject\"."
+else
+    say "Keeping the existing config at $config_file (never overwritten)."
+    if [[ -n $inject ]]; then
+        warn "--inject $inject was not applied because a config already exists; edit $config_file to change it."
+    fi
+fi
+
+state_exists=0
+if [[ -f $state_file ]]; then
+    state_exists=1
+fi
+previous_backend=""
+if ((state_exists)); then
+    while IFS='=' read -r state_key state_value; do
+        if [[ $state_key == previous_backend ]]; then
+            previous_backend=$state_value
+        fi
+    done <"$state_file"
+else
+    current_backend=""
+    if [[ -s $dictation_file ]]; then
+        IFS= read -r current_backend <"$dictation_file" || true
+    fi
+    if [[ $current_backend != scribe ]]; then
+        previous_backend=$current_backend
+    fi
+    state_temp=$(mktemp "$config_dir/.installed-state.XXXXXX")
+    temp_files+=("$state_temp")
+    {
+        printf '# Written by omarchy-install-dictation-scribe. Do not edit.\n'
+        printf 'previous_backend=%s\n' "$previous_backend"
+        printf 'inject=%s\n' "$desired_inject"
+    } >"$state_temp"
+    install -m 600 -- "$state_temp" "$state_file"
+    rm -f -- "$state_temp"
+fi
+
+# --- service and backend ---------------------------------------------------
+
+if ! systemctl --user daemon-reload; then
+    warn "systemctl --user daemon-reload failed; continuing with the unit already known to systemd."
+fi
+if ! systemctl --user enable omarchy-scribe.service; then
+    die "could not enable omarchy-scribe.service; is the package installed?"
+fi
+
+# restart, not start: a re-run with a new key must replace the daemon's old
+# environment rather than leave the running process with the previous key.
+if ! systemctl --user restart omarchy-scribe.service; then
+    die "omarchy-scribe.service did not start; inspect: journalctl --user -u omarchy-scribe.service"
+fi
+say "Enabled and started omarchy-scribe.service."
+
+changed=0
+current_backend=""
+if [[ -s $dictation_file ]]; then
+    IFS= read -r current_backend <"$dictation_file" || true
+fi
+if [[ $current_backend != scribe ]]; then
+    if ! omarchy-dictation-use scribe; then
+        die "could not select scribe with omarchy-dictation-use"
+    fi
+    changed=1
+    say "Selected scribe as the dictation backend."
+else
+    say "Scribe was already the selected backend."
+fi
+
+if ((changed)); then
+    if have omarchy-restart-hyprctl; then
+        omarchy-restart-hyprctl || warn "omarchy-restart-hyprctl failed; reload Hyprland to apply the dictation binds."
+    else
+        warn "reload Hyprland to apply the dictation binds."
+    fi
+fi
+
+hint=""
+if have omarchy-i18n; then
+    hint=$(OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" omarchy-i18n dictation.hint 2>/dev/null || true)
+fi
+[[ -n $hint ]] || hint="Press Alt + Space to toggle dictation, or hold Right Alt."
+if have omarchy-notification-send; then
+    OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+        omarchy-notification-send "Scribe is ready" "$hint" -t 10000 ||
+        warn "could not send the ready notification."
+fi
+
+if [[ -n $panel_source ]]; then
+    if [[ -d $plugin_dir ]]; then
+        say "Bar widget already installed at $plugin_dir."
+    else
+        install_panel=0
+        case $panel in
+        yes) install_panel=1 ;;
+        no) ;;
+        ask)
+            if ((yes)); then
+                say "Bar widget not installed; pass --panel to add it."
+            elif [[ -t 0 ]]; then
+                printf 'Install the Scribe bar widget? [Y/n] ' >&2
+                answer=""
+                if IFS= read -r answer; then
+                    case ${answer,,} in
+                    "" | y | yes) install_panel=1 ;;
+                    esac
+                fi
+            else
+                say "Bar widget not installed; pass --panel to add it."
+            fi
+            ;;
+        esac
+        if ((install_panel)); then
+            mkdir -p "${plugin_dir%/*}"
+            temporary_plugin="$plugin_dir.tmp.$$"
+            rm -rf -- "$temporary_plugin"
+            if cp -a -- "$panel_source" "$temporary_plugin" &&
+                rm -rf -- "$plugin_dir" &&
+                mv -- "$temporary_plugin" "$plugin_dir"; then
+                say "Installed the bar widget at $plugin_dir."
+                if have omarchy-shell; then
+                    OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+                        omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+                fi
+            else
+                rm -rf -- "$temporary_plugin"
+                warn "could not install the bar widget; Scribe still works without it."
+            fi
+        fi
+    fi
+elif [[ $panel == yes ]]; then
+    warn "the bar widget files are missing from this install; skipping it."
+fi
+
+say ""
+say "Done. Toggle dictation with Alt + Space, or hold Right Alt."
+say "If anything looks wrong, run: scribe doctor"

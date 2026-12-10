@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Render the bar widget's tooltip in one language, using the real widget
+# component.
+#
+# The bar widget is a glyph, so it has no visible language-dependent text:
+# the tooltip is the only surface a translator sees. `omarchy agent look
+# plugin` cannot show one, so this builds a small preview that instantiates
+# share/panel/BarWidget.qml, reads its own `tooltip` property, and draws it
+# in the theme's tooltip colors. It is a development tool, not part of the
+# product.
+#
+# Usage: tools/look-panel-tooltip <language> <out.png> [transcript]
+#
+# Example:
+#   tools/look-panel-tooltip ar docs/panel/tooltip-ar.png
+#
+# Language selection follows the shell: ~/.config/omarchy/language in a
+# temporary HOME, with the real theme linked into that HOME.
+set -euo pipefail
+
+lang=${1:?usage: $0 <language> <out.png> [transcript]}
+out=${2:?usage: $0 <language> <out.png> [transcript]}
+transcript=${3:-"Toplantı yarın sabah dokuzda başlıyor."}
+root=$(cd "$(dirname "$0")/.." && pwd)
+omarchy_path=${OMARCHY_PATH:-/usr/share/omarchy}
+
+work=$(mktemp -d)
+home=$(mktemp -d)
+trap 'rm -rf "$work" "$home"' EXIT
+mkdir -p "$work/config" "$home/.config/omarchy" "$home/.local/state/omarchy"
+ln -s "$omarchy_path/shell/Commons" "$work/config/Commons"
+ln -s "$omarchy_path/shell/Ui" "$work/config/Ui"
+ln -s "$HOME/.local/state/omarchy/current" "$home/.local/state/omarchy/current"
+if [[ -f $HOME/.config/omarchy/shell.toml ]]; then
+    cp "$HOME/.config/omarchy/shell.toml" "$home/.config/omarchy/shell.toml"
+fi
+printf '%s\n' "$lang" >"$home/.config/omarchy/language"
+
+component=$(jq -Rn --arg path "$root/share/panel/BarWidget.qml" \
+    '"file://" + ($path | split("/") | map(@uri) | join("/"))')
+output=$(jq -Rn --arg path "$out" '$path')
+text=$(jq -Rn --arg value "$transcript" '$value')
+case "$lang" in
+    ar|fa|he|ur) rtl=true ;;
+    *) rtl=false ;;
+esac
+
+cat >"$work/config/shell.qml" <<EOF
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+
+ShellRoot {
+  id: root
+  property bool rtl: $rtl
+  property string outPath: $output
+  property string spoken: $text
+
+  FloatingWindow {
+    implicitWidth: 440
+    implicitHeight: 150
+    color: Commons.Color.background
+
+    Rectangle {
+      id: card
+      anchors.fill: parent
+      color: Commons.Color.background
+
+      Column {
+        anchors.centerIn: parent
+        spacing: 14
+
+        Item {
+          width: loader.item ? loader.item.width : 0
+          height: loader.item ? loader.item.height : 0
+          anchors.horizontalCenter: parent.horizontalCenter
+
+          Loader {
+            id: loader
+            source: $component
+            onLoaded: {
+              item.daemonRunning = true
+              item.phase = "recording"
+              item.transcript = root.spoken
+            }
+          }
+        }
+
+        Rectangle {
+          id: bubble
+          width: 380
+          height: label.implicitHeight + 20
+          radius: 6
+          color: Commons.Color.tooltip.background
+          border.width: 1
+          border.color: Commons.Color.tooltip.border
+          anchors.horizontalCenter: parent.horizontalCenter
+
+          Text {
+            id: label
+            anchors.fill: parent
+            anchors.margins: 10
+            text: loader.item ? loader.item.tooltip : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            color: Commons.Color.tooltip.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            horizontalAlignment: root.rtl ? Text.AlignRight : Text.AlignLeft
+          }
+        }
+      }
+    }
+  }
+
+  Timer {
+    interval: 1500
+    running: true
+    onTriggered: {
+      card.grabToImage(function(result) {
+        if (!result.saveToFile(root.outPath)) console.log("PREVIEW_SAVE_FAILED " + root.outPath)
+        Qt.quit()
+      })
+    }
+  }
+
+  // The widget's on-load status read can finish after onLoaded and clear the
+  // state when no daemon is running. Put the preview state back once before
+  // the capture; this is a preview, not a live status view.
+  Timer {
+    interval: 1000
+    running: true
+    onTriggered: {
+      if (!loader.item) return
+      loader.item.daemonRunning = true
+      loader.item.phase = "recording"
+      loader.item.transcript = root.spoken
+    }
+  }
+}
+EOF
+
+HOME="$home" OMARCHY_PATH="$omarchy_path" \
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= \
+    timeout 20 quickshell -p "$work/config" --no-color >"$work/log" 2>&1 &
+pid=$!
+
+for _ in {1..100}; do
+    [[ -s $out ]] && break
+    sleep 0.2
+done
+wait "$pid" 2>/dev/null || true
+
+if [[ ! -s $out ]]; then
+    echo "The tooltip did not render:" >&2
+    grep -E "Error|ERROR|WARN|FAILED" "$work/log" >&2 || tail -20 "$work/log" >&2
+    exit 1
+fi
+if grep -q "PREVIEW_SAVE_FAILED" "$work/log"; then
+    echo "Quickshell could not write $out" >&2
+    exit 1
+fi
+if grep -qE "WARN scene:|TypeError|ReferenceError|Unable to assign" "$work/log"; then
+    echo "QML warnings while rendering the tooltip:" >&2
+    grep -E "WARN scene:|TypeError|ReferenceError|Unable to assign" "$work/log" >&2
+    exit 1
+fi
+echo "screenshot: $out"

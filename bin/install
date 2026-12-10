@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Install Scribe for the current user, without sudo and without touching
+# anything outside the home directory. The unit is installed but not enabled:
+# enabling it and selecting the backend belong to the Omarchy installer, which
+# does that only after the key is verified (T19).
+
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+home=${HOME:-}
+if [[ -z $home ]]; then
+    printf 'omarchy-scribe: HOME is not set\n' >&2
+    exit 1
+fi
+
+bin_dir="$home/.local/bin"
+unit_dir="${XDG_CONFIG_HOME:-$home/.config}/systemd/user"
+unit_name=omarchy-scribe.service
+
+source_binary="$repo_root/target/release/scribe"
+source_adapter="$repo_root/share/omarchy-dictation-scribe"
+source_unit="$repo_root/share/omarchy-scribe.service"
+source_panel="$repo_root/share/panel"
+share_dir="$home/.local/share/omarchy-scribe"
+panel_dir="$share_dir/panel"
+
+say() { printf '%s\n' "$*"; }
+die() {
+    printf 'omarchy-scribe: %s\n' "$*" >&2
+    exit 1
+}
+
+for source in "$source_adapter" "$source_unit"; do
+    [[ -f $source ]] || die "missing $source; run this from the omarchy-scribe repository"
+done
+[[ -f "$source_panel/manifest.json" ]] ||
+    die "missing $source_panel/manifest.json; run this from the omarchy-scribe repository"
+[[ -x "$repo_root/bin/build" ]] ||
+    die "missing $repo_root/bin/build; run this from the omarchy-scribe repository"
+command -v install >/dev/null 2>&1 || die "install(1) is not available"
+
+# Install next to the destination and rename over it: a running daemon keeps the
+# old inode (so re-running while the service is up cannot hit ETXTBSY), and a
+# failed copy never leaves a half-written binary or unit behind.
+temp_files=()
+cleanup() {
+    ((${#temp_files[@]} == 0)) || rm -f -- "${temp_files[@]}"
+}
+trap cleanup EXIT
+
+install_atomic() {
+    local source=$1 destination=$2 mode=$3 temp
+    temp="$destination.tmp.$$"
+    temp_files+=("$temp")
+    install -m "$mode" -- "$source" "$temp"
+    mv -f -- "$temp" "$destination"
+}
+
+render_unit() {
+    local destination="$unit_dir/$unit_name" temp
+    grep -qxF 'ExecStart=/usr/bin/scribe daemon' "$source_unit" ||
+        die "$source_unit no longer has the package ExecStart line"
+    grep -qxF 'ConditionPathExists=/usr/bin/scribe' "$source_unit" ||
+        die "$source_unit no longer has the package ConditionPathExists line"
+
+    temp="$destination.tmp.$$"
+    temp_files+=("$temp")
+    sed \
+        -e 's|^ExecStart=/usr/bin/scribe daemon$|ExecStart=%h/.local/bin/scribe daemon|' \
+        -e 's|^ConditionPathExists=/usr/bin/scribe$|ConditionPathExists=%h/.local/bin/scribe|' \
+        "$source_unit" >"$temp"
+    grep -qxF 'ExecStart=%h/.local/bin/scribe daemon' "$temp" ||
+        die "could not render the local ExecStart line into $temp"
+    chmod 0644 "$temp"
+    mv -f -- "$temp" "$destination"
+}
+
+say "Building the release binary..."
+"$repo_root/bin/build" || die "the release build failed"
+[[ -x $source_binary ]] || die "the build did not produce $source_binary"
+
+install -d -m 0755 -- "$bin_dir" "$unit_dir"
+rm -rf -- "$panel_dir"
+install -d -m 0755 -- "$panel_dir"
+
+install_atomic "$source_binary" "$bin_dir/scribe" 755
+install_atomic "$source_adapter" "$bin_dir/omarchy-dictation-scribe" 755
+cp -a -- "$source_panel/." "$panel_dir/"
+
+# The installer and remover are separate deliverables (T19/T20). Install them
+# when the checkout has them so a re-run picks them up, but do not make this
+# script fail on their absence: the binary, adapter and unit are enough to try
+# the daemon.
+missing_helpers=()
+for helper in omarchy-install-dictation-scribe omarchy-remove-dictation-scribe; do
+    if [[ -f "$repo_root/share/$helper" ]]; then
+        install_atomic "$repo_root/share/$helper" "$bin_dir/$helper" 755
+    else
+        missing_helpers+=("$helper")
+    fi
+done
+
+render_unit
+
+say "Installed:"
+say "  $bin_dir/scribe"
+say "  $bin_dir/omarchy-dictation-scribe"
+say "  $panel_dir"
+for helper in omarchy-install-dictation-scribe omarchy-remove-dictation-scribe; do
+    [[ -f "$repo_root/share/$helper" ]] && say "  $bin_dir/$helper"
+done
+say "  $unit_dir/$unit_name"
+if ((${#missing_helpers[@]} > 0)); then
+    say "Skipped (not in this checkout yet): ${missing_helpers[*]}"
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+    if systemctl --user daemon-reload; then
+        say "Reloaded the systemd user manager."
+    else
+        say "warning: systemctl --user daemon-reload failed; run it from the graphical session."
+    fi
+else
+    say "warning: systemctl is not on PATH; run 'systemctl --user daemon-reload' later."
+fi
+
+# fcitx5 only loads addons from the system-wide addon directory. Probe whether
+# one is already installed and loaded; never copy ours into /usr.
+addon=/usr/lib/fcitx5/libscribe_commit.so
+say ""
+if command -v busctl >/dev/null 2>&1 &&
+    busctl --user introspect org.fcitx.Fcitx5 /scribe >/dev/null 2>&1; then
+    say "fcitx5: /scribe is on the session bus; live typing is available."
+elif [[ -e $addon ]]; then
+    say "fcitx5: $addon is installed but fcitx5 has not loaded it; restart it:"
+    say "  systemctl --user restart omarchy-fcitx5.service"
+else
+    say "fcitx5: this local install pastes at stop. Live typing needs the"
+    say "system-wide addon ($addon), which only the omarchy-scribe"
+    say "package or a manually built addon can provide. This installer never"
+    say "copies the addon into /usr."
+fi
+
+say ""
+say "The unit is installed but not enabled, and no backend was selected."
+say "Verify a key, enable the unit and select the backend with:"
+say "  $bin_dir/omarchy-install-dictation-scribe"
+if [[ :$PATH: != *":$bin_dir:"* ]]; then
+    say "($bin_dir is not on PATH; use the full path above, or add it.)"
+fi
+say "Make sure $bin_dir is on PATH for the graphical session."

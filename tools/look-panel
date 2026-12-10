@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Render the Scribe bar widget with Omarchy's own preview harness.
+#
+# Omarchy 4.6.1's `omarchy agent look plugin` builds a preview shell that
+# refers to the Color singleton as plain `Color`. In a ShellRoot, that name
+# resolves to Qt's Color value type, so the preview never loads the theme:
+# every plugin is drawn on the harness's #16161e fallback with default text
+# colors, whatever theme is active. The harness also imports qs.Commons
+# without an alias, so the fix is to add the alias and qualify the two
+# references. Do that in a temporary copy until the system harness is fixed;
+# if its text no longer matches, run it unchanged and say so.
+#
+# This is a development tool, not part of the product. It takes the same
+# arguments as `omarchy agent look plugin`, so:
+#
+#   tools/look-panel share/panel --set daemonRunning=true --set phase=recording
+#
+# A light theme or another language is selected the way the shell selects it:
+# run it with a temporary HOME whose
+# ~/.local/state/omarchy/current/theme/ has colors.toml and shell.toml, and
+# whose ~/.config/omarchy/language names the language.
+set -euo pipefail
+
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+
+harness=$(command -v omarchy-agent-look-plugin || true)
+if [[ -z $harness ]]; then
+    echo "omarchy-agent-look-plugin is not installed" >&2
+    exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+status=0
+python3 - "$harness" "$work/look" <<'PY' || status=$?
+import sys
+
+source, destination = sys.argv[1], sys.argv[2]
+text = open(source).read()
+old = "color: Color.background\n"
+old_frame = 'color: (Color.bar && Color.bar.background) ? Color.bar.background : "#16161e"\n'
+new = "color: Commons.Color.background\n"
+new_frame = 'color: (Commons.Color.bar && Commons.Color.bar.background) ? Commons.Color.bar.background : "#16161e"\n'
+if old not in text or old_frame not in text or "import qs.Commons\n" not in text:
+    # The harness changed, or a future version fixed this itself. Let the
+    # system one speak for itself instead of guessing at a patch.
+    print("look-panel: the system harness no longer matches the known Color "
+          "bug; running it unchanged", file=sys.stderr)
+    destination = None
+else:
+    if "import qs.Commons as Commons\n" not in text:
+        text = text.replace("import qs.Commons\n",
+                            "import qs.Commons\nimport qs.Commons as Commons\n", 1)
+    text = text.replace(old, new, 1).replace(old_frame, new_frame, 1)
+    with open(destination, "w") as handle:
+        handle.write(text)
+if destination is None:
+    sys.exit(3)
+PY
+if (( status == 3 )); then
+    exec bash "$harness" "$@"
+elif (( status != 0 )); then
+    exit "$status"
+fi
+
+chmod +x "$work/look"
+exec bash "$work/look" "$@"

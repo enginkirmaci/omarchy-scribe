@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Remove the files bin/install put in the home directory. The config, the API
+# key and the state (including any spooled audio) stay: a reinstall, or a move
+# to the package, should not lose them. This never touches /usr.
+
+home=${HOME:-}
+if [[ -z $home ]]; then
+    printf 'omarchy-scribe: HOME is not set\n' >&2
+    exit 1
+fi
+
+bin_dir="$home/.local/bin"
+unit_dir="${XDG_CONFIG_HOME:-$home/.config}/systemd/user"
+unit_name=omarchy-scribe.service
+unit_path="$unit_dir/$unit_name"
+config_home="${XDG_CONFIG_HOME:-$home/.config}"
+state_home="${XDG_STATE_HOME:-$home/.local/state}"
+share_dir="$home/.local/share/omarchy-scribe"
+panel_dir="$share_dir/panel"
+plugin_dir="$config_home/omarchy/plugins/scribe.panel"
+
+say() { printf '%s\n' "$*"; }
+die() {
+    printf 'omarchy-scribe: %s\n' "$*" >&2
+    exit 1
+}
+
+# The Omarchy removal helper also restores the dictation backend and removes
+# the install record. It keeps the config and key unless --purge is passed; a
+# local uninstall must not throw away a key the user may still need.
+helper_ran=0
+if [[ -x $bin_dir/omarchy-remove-dictation-scribe ]]; then
+    "$bin_dir/omarchy-remove-dictation-scribe" || die "omarchy-remove-dictation-scribe failed"
+    helper_ran=1
+fi
+
+if ((helper_ran == 0)); then
+    if command -v systemctl >/dev/null 2>&1; then
+        if systemctl --user is-active --quiet "$unit_name" 2>/dev/null; then
+            systemctl --user stop "$unit_name" || die "systemctl --user stop $unit_name failed"
+        fi
+        if systemctl --user is-enabled --quiet "$unit_name" 2>/dev/null; then
+            systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
+        fi
+        systemctl --user reset-failed "$unit_name" >/dev/null 2>&1 || true
+    fi
+
+    # A daemon started by hand is not in the unit's cgroup; `quit` is the
+    # graceful way to stop it before its binary disappears.
+    if [[ -x $bin_dir/scribe ]]; then
+        "$bin_dir/scribe" quit >/dev/null 2>&1 || true
+    fi
+fi
+
+removed=()
+for name in scribe omarchy-dictation-scribe omarchy-install-dictation-scribe omarchy-remove-dictation-scribe; do
+    path="$bin_dir/$name"
+    if [[ -e $path || -L $path ]]; then
+        rm -f -- "$path" || die "cannot remove $path"
+        removed+=("$path")
+    fi
+done
+if [[ -e $unit_path || -L $unit_path ]]; then
+    rm -f -- "$unit_path" || die "cannot remove $unit_path"
+    removed+=("$unit_path")
+fi
+# `systemctl disable` removes this, but a session without a reachable user
+# manager (or a failed disable above) must not leave a dangling enable link.
+enable_link="$unit_dir/graphical-session.target.wants/$unit_name"
+if [[ -L $enable_link ]]; then
+    rm -f -- "$enable_link" || die "cannot remove $enable_link"
+    removed+=("$enable_link")
+fi
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
+
+if ((${#removed[@]} > 0)); then
+    say "Removed:"
+    printf '  %s\n' "${removed[@]}"
+else
+    say "Nothing was installed in $bin_dir or $unit_dir."
+fi
+if [[ -d $plugin_dir ]]; then
+    rm -rf -- "$plugin_dir" || die "cannot remove $plugin_dir"
+    say "Removed the bar widget from $plugin_dir."
+fi
+if [[ -d $panel_dir ]]; then
+    rm -rf -- "$panel_dir" || die "cannot remove $panel_dir"
+    rmdir -- "$share_dir" 2>/dev/null || true
+    say "Removed the local panel files from $panel_dir."
+fi
+say "Kept $config_home/omarchy-scribe (config, key) and $state_home/omarchy-scribe (state)."
+say "The system-wide fcitx5 addon, if installed, is a package file and was left in place."
+if ((helper_ran)); then
+    say "The dictation backend was restored by omarchy-remove-dictation-scribe, or left unchanged with its explanation."
+else
+    say "The selected dictation backend was not changed; pick another with omarchy-dictation-use <backend>."
+fi

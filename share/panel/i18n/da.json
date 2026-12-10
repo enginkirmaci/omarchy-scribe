@@ -1,0 +1,9 @@
+{
+  "state.notRunning": "Scribe kører ikke",
+  "state.idle": "Scribe er klar",
+  "state.connecting": "Scribe forbinder",
+  "state.recording": "Scribe lytter",
+  "state.finalising": "Scribe transskriberer",
+  "state.error": "Scribe stødte på en fejl",
+  "tooltip.last": "Seneste transskription: %1"
+}

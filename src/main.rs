@@ -1,0 +1,436 @@
+use std::process::ExitCode;
+
+use scribe::cli;
+use scribe::config::Config;
+use scribe::daemon;
+use scribe::doctor;
+use scribe::ipc::{self, Command, IpcError};
+use scribe::key;
+use scribe::paths::{Env, Paths};
+use scribe::recovery;
+
+fn main() -> ExitCode {
+    let mut args = std::env::args().skip(1);
+    match args.next().as_deref() {
+        None => {
+            println!("scribe {}", scribe::VERSION);
+            ExitCode::SUCCESS
+        }
+        Some("--version" | "-V") => {
+            println!("scribe {}", scribe::VERSION);
+            ExitCode::SUCCESS
+        }
+        Some("--help" | "-h") => {
+            println!(
+                "scribe {}\n\nUsage: scribe [--version] [--help]\n\
+                 \x20      scribe daemon\n\
+                 \x20      scribe toggle|start|stop|status [--json]|quit\n\
+                 \x20      scribe doctor [--json] [--online]\n\
+                 \x20      scribe retry-last | verify-key\n\
+                 \x20      scribe config path|check\n\
+                 \x20      scribe transcribe --file <wav> [--mode batch|realtime]\n\
+                 \x20             [--json] [--events] [--pace realtime|none]\n\n\
+                 Dictation commands talk to the running daemon over its local socket.",
+                scribe::VERSION
+            );
+            ExitCode::SUCCESS
+        }
+        Some("daemon") => daemon_command(),
+        Some("toggle") => control_command(Command::Toggle, false),
+        Some("start") => control_command(Command::Start, false),
+        Some("stop") => control_command(Command::Stop, false),
+        Some("status") => {
+            let json = match args.next().as_deref() {
+                None => false,
+                Some("--json") => true,
+                Some(other) => {
+                    eprintln!("scribe: unknown status argument `{other}`");
+                    return ExitCode::from(2);
+                }
+            };
+            control_command(Command::Status, json)
+        }
+        Some("quit") => control_command(Command::Quit, false),
+        Some("doctor") => doctor_command(args),
+        Some("retry-last") => retry_last_command(),
+        Some("verify-key") => verify_key_command(),
+        Some("config") => config_command(args),
+        Some("transcribe") => transcribe_command(args),
+        Some(other) => {
+            eprintln!("scribe: unknown argument `{other}`");
+            eprintln!(
+                "Usage: scribe [--version] [--help] [daemon] [toggle|start|stop|status [--json]|quit] [config path|check] [transcribe ...]"
+            );
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn doctor_command(args: impl Iterator<Item = String>) -> ExitCode {
+    let args: Vec<String> = args.collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{}", doctor::USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let options = match doctor::parse_args(args) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            eprintln!("{}", doctor::USAGE);
+            return ExitCode::from(2);
+        }
+    };
+    let report = doctor::run(&Env::from_process(), &options);
+    print!("{}", report.render(options.json));
+    ExitCode::from(report.exit_code())
+}
+
+fn retry_last_command() -> ExitCode {
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (config, warnings) = match Config::load(&paths.config_file) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for warning in &warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let loaded_key = key::load(&paths, &config, &env);
+    for warning in &loaded_key.warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let result = runtime.block_on(recovery::run(&config, &paths, loaded_key.key.as_ref()));
+    println!("{}", result.line());
+    if result.failed() {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn verify_key_command() -> ExitCode {
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (config, warnings) = match Config::load(&paths.config_file) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for warning in &warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let loaded_key = key::load(&paths, &config, &env);
+    for warning in &loaded_key.warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let Some(key) = loaded_key.key.as_ref() else {
+        eprintln!("scribe: no ElevenLabs API key; run `scribe config check`");
+        return ExitCode::FAILURE;
+    };
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let check = runtime.block_on(recovery::verify_key(key));
+    println!("{check}");
+    if check.is_valid() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn daemon_command() -> ExitCode {
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (config, warnings) = match Config::load(&paths.config_file) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for warning in &warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let loaded_key = key::load(&paths, &config, &env);
+    for warning in &loaded_key.warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+
+    match recovery::prune_now(&paths.recordings_dir()) {
+        Ok(report) if !report.deleted.is_empty() => eprintln!("scribe: {}", report.line()),
+        Ok(_) => {}
+        Err(error) => eprintln!("scribe: warning: cannot prune recordings: {error}"),
+    }
+
+    let socket = match ipc::socket_path(&paths) {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (session, live) = runtime.block_on(daemon::build_session(&config, &paths, loaded_key.key));
+    let daemon = match runtime.block_on(daemon::Daemon::bind(socket.clone(), session, live)) {
+        Ok(daemon) => daemon,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    eprintln!("scribe: listening on {}", socket.display());
+    if let Err(error) = runtime.block_on(daemon.run()) {
+        eprintln!("scribe: {error}");
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+fn control_command(command: Command, json: bool) -> ExitCode {
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let socket = match ipc::socket_path(&paths) {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match runtime.block_on(cli::request(&socket, command)) {
+        Ok(response) if response.ok => {
+            if command == Command::Status {
+                if let Some(status) = &response.status {
+                    println!("{}", cli::render_status(status, json));
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(response) => {
+            eprintln!(
+                "scribe: {}",
+                response
+                    .error
+                    .unwrap_or_else(|| "the daemon refused the command".to_string())
+            );
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            if matches!(error, IpcError::NotRunning) {
+                eprintln!("{}", ipc::NOT_RUNNING);
+            } else {
+                eprintln!("scribe: {error}");
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn current_runtime() -> Result<tokio::runtime::Runtime, String> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("cannot start the async runtime: {error}"))
+}
+
+fn transcribe_command(args: impl Iterator<Item = String>) -> ExitCode {
+    let args: Vec<String> = args.collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{}", scribe::transcribe::USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let options = match scribe::transcribe::parse_args(args) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            eprintln!("{}", scribe::transcribe::USAGE);
+            return ExitCode::from(2);
+        }
+    };
+
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => return transcribe_setup_failure(&options, error.to_string()),
+    };
+    let (config, warnings) = match Config::load(&paths.config_file) {
+        Ok(loaded) => loaded,
+        Err(error) => return transcribe_setup_failure(&options, error.to_string()),
+    };
+    for warning in &warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+    let loaded_key = key::load(&paths, &config, &env);
+    for warning in &loaded_key.warnings {
+        eprintln!("scribe: warning: {warning}");
+    }
+
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            return transcribe_setup_failure(
+                &options,
+                format!("cannot start the async runtime: {error}"),
+            );
+        }
+    };
+
+    let mut events: Box<dyn std::io::Write> = if !options.events {
+        Box::new(std::io::sink())
+    } else if options.json {
+        // Keep stdout parseable when both debugging output and JSON are asked for.
+        Box::new(std::io::stderr())
+    } else {
+        Box::new(std::io::stdout())
+    };
+
+    let result = runtime.block_on(scribe::transcribe::run(
+        &options,
+        &config,
+        &paths,
+        loaded_key.key.as_ref(),
+        events.as_mut(),
+    ));
+
+    if options.json {
+        println!("{}", result.output.to_json());
+    } else if result.success {
+        println!("{}", result.output.text);
+    }
+    if !result.success {
+        if let Some(error) = &result.output.error {
+            eprintln!("scribe: {error}");
+        }
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+/// Even a setup failure must leave `--json` parseable.
+fn transcribe_setup_failure(options: &scribe::transcribe::Options, error: String) -> ExitCode {
+    if options.json {
+        let model = match options.mode {
+            scribe::transcribe::Mode::Batch => scribe::transcribe::BATCH_MODEL.to_string(),
+            scribe::transcribe::Mode::Realtime => Config::default().model,
+        };
+        let output = scribe::transcribe::Transcription {
+            text: String::new(),
+            segments: Vec::new(),
+            model,
+            duration_s: 0.0,
+            error: Some(error.clone()),
+        };
+        println!("{}", output.to_json());
+    }
+    eprintln!("scribe: {error}");
+    ExitCode::FAILURE
+}
+
+fn config_command(mut args: impl Iterator<Item = String>) -> ExitCode {
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match args.next().as_deref() {
+        Some("path") => {
+            println!("config={}", paths.config_file.display());
+            println!("key={}", paths.key_file.display());
+            println!("legacy_key={}", paths.legacy_key_file.display());
+            println!("state={}", paths.state_dir.display());
+            println!("language={}", paths.language_file.display());
+            if let Some(runtime) = paths.runtime_dir {
+                println!("runtime={}", runtime.display());
+            }
+            ExitCode::SUCCESS
+        }
+        Some("check") => {
+            let (config, warnings) = match Config::load(&paths.config_file) {
+                Ok(loaded) => loaded,
+                Err(error) => {
+                    eprintln!("scribe: {error}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let loaded_key = key::load(&paths, &config, &env);
+            for warning in warnings.iter().chain(loaded_key.warnings.iter()) {
+                eprintln!("scribe: warning: {warning}");
+            }
+            println!("config: ok ({})", paths.config_file.display());
+            match (loaded_key.key.as_ref(), loaded_key.source) {
+                (Some(_), Some(source)) => println!("key: present ({source})"),
+                _ => println!("key: missing"),
+            }
+            ExitCode::SUCCESS
+        }
+        Some(other) => {
+            eprintln!("scribe: unknown config command `{other}`");
+            eprintln!("Usage: scribe config path|check");
+            ExitCode::from(2)
+        }
+        None => {
+            eprintln!("Usage: scribe config path|check");
+            ExitCode::from(2)
+        }
+    }
+}

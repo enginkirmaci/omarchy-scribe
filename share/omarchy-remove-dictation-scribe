@@ -1,0 +1,178 @@
+#!/bin/bash
+
+# omarchy:summary=Remove Scribe dictation and restore the previous backend
+# omarchy:args=[--purge] [--yes]
+
+set -euo pipefail
+
+# The package owns the binary, the fcitx5 addon and the unit file; this helper
+# only stops the user service, releases the backend selection and optionally
+# removes the user's key and config. It never edits a keybinding and never
+# prints the key.
+
+usage() {
+    cat <<'EOF'
+Usage: omarchy-remove-dictation-scribe [--purge] [--yes]
+
+Stops and disables the Scribe user unit and restores the dictation backend that
+was selected before Scribe, when that backend is still installed.
+
+  --purge  also remove the API key and config after confirmation
+  --yes    with --purge, do not ask for confirmation
+EOF
+}
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() {
+    printf 'omarchy-remove-dictation-scribe: %s\n' "$*" >&2
+    exit 1
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+
+purge=0
+yes=0
+while (($# > 0)); do
+    case $1 in
+    --purge) purge=1 ;;
+    --yes) yes=1 ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        printf 'omarchy-remove-dictation-scribe: unknown argument `%s`\n' "$1" >&2
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
+done
+
+home=${HOME:-}
+[[ -n $home ]] || die "HOME is not set"
+config_home=${XDG_CONFIG_HOME:-$home/.config}
+config_dir=$config_home/omarchy-scribe
+config_file=$config_dir/config.toml
+key_file=$config_dir/api-key
+state_file=$config_dir/installed-state
+dictation_file=$config_home/omarchy/defaults/dictation
+plugin_dir=$config_home/omarchy/plugins/scribe.panel
+
+# --- stop the user service -------------------------------------------------
+
+if have systemctl; then
+    if systemctl --user stop omarchy-scribe.service 2>/dev/null; then
+        say "Stopped omarchy-scribe.service."
+    else
+        warn "omarchy-scribe.service was not running (or could not be stopped)."
+    fi
+    if systemctl --user disable omarchy-scribe.service 2>/dev/null; then
+        say "Disabled omarchy-scribe.service."
+    else
+        warn "omarchy-scribe.service was not enabled (or could not be disabled)."
+    fi
+    systemctl --user reset-failed omarchy-scribe.service >/dev/null 2>&1 || true
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+else
+    warn "systemctl is missing; the Scribe user unit was not stopped."
+fi
+
+# A daemon started by hand has no unit to stop.
+if have scribe; then
+    scribe quit >/dev/null 2>&1 || true
+fi
+
+# --- restore the backend ---------------------------------------------------
+
+previous_backend=""
+if [[ -f $state_file ]]; then
+    while IFS='=' read -r state_key state_value; do
+        if [[ $state_key == previous_backend ]]; then
+            previous_backend=$state_value
+        fi
+    done <"$state_file"
+fi
+
+current_backend=""
+if [[ -s $dictation_file ]]; then
+    IFS= read -r current_backend <"$dictation_file" || true
+fi
+
+changed=0
+if [[ $current_backend != scribe ]]; then
+    say "The current dictation backend is ${current_backend:-unset}, not scribe; leaving it unchanged."
+elif [[ -z $previous_backend || $previous_backend == scribe ]]; then
+    warn "No previous backend was recorded; the selection is left as scribe. Choose another backend with: omarchy-dictation-use <backend>"
+elif ! have "omarchy-install-dictation-$previous_backend"; then
+    warn "The previous backend '$previous_backend' is not installed; the selection is left as scribe. Choose another backend with: omarchy-dictation-use <backend>"
+elif ! have omarchy-dictation-use; then
+    warn "omarchy-dictation-use is missing; the selection is left as scribe."
+else
+    if omarchy-dictation-use "$previous_backend"; then
+        say "Restored the previous dictation backend: $previous_backend."
+        changed=1
+    else
+        die "could not restore the previous backend '$previous_backend'; the selection was not changed"
+    fi
+fi
+
+if ((changed)); then
+    if have omarchy-restart-hyprctl; then
+        omarchy-restart-hyprctl || warn "omarchy-restart-hyprctl failed; reload Hyprland to apply the dictation binds."
+    else
+        warn "reload Hyprland to apply the dictation binds."
+    fi
+fi
+
+if [[ -d $plugin_dir ]]; then
+    rm -rf -- "$plugin_dir" || die "cannot remove $plugin_dir"
+    say "Removed the Scribe bar widget."
+    if have omarchy-shell; then
+        OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" \
+            omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+    fi
+fi
+
+# The install record belongs to Scribe even when the config is kept. A stale
+# record must not restore an old backend on a later uninstall.
+rm -f -- "$state_file"
+
+# --- optional purge --------------------------------------------------------
+
+remove_user_files=0
+if ((purge)); then
+    if ((yes)); then
+        remove_user_files=1
+    else
+        printf 'Remove the Scribe API key and config in %s? [y/N] ' "$config_dir" >&2
+        answer=""
+        IFS= read -r answer || true
+        case ${answer,,} in
+        y | yes) remove_user_files=1 ;;
+        *) say "Kept the API key and config." ;;
+        esac
+    fi
+fi
+
+if ((remove_user_files)); then
+    removed=0
+    for path in "$key_file" "$config_file" "$state_file"; do
+        if [[ -e $path || -L $path ]]; then
+            rm -f -- "$path" || die "cannot remove $path"
+            removed=1
+        fi
+    done
+    rmdir -- "$config_dir" 2>/dev/null || true
+    if ((removed)); then
+        say "Removed the API key and config from $config_dir."
+    else
+        say "No API key or config existed in $config_dir."
+    fi
+else
+    if [[ -e $key_file || -e $config_file ]]; then
+        say "Kept the API key and config in $config_dir."
+    fi
+fi
+
+say "The package's binary, fcitx5 addon and systemd unit file were left in place."

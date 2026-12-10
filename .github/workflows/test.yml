@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 30
+    steps:
+      # actions/checkout runs inside this container and needs git, which the
+      # archlinux image does not ship; install the toolchain first.
+      - name: Install Rust and build tools
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed git rust base-devel
+
+      - uses: actions/checkout@v4
+
+      - name: Record the rustc version
+        id: rustc
+        run: |
+          set -euo pipefail
+          rustc --version
+          echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      # The registry is compiler-independent, so only the lockfile keys it.
+      - name: Cache the Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-
+
+      # Build artifacts are keyed on rustc as well: another compiler rebuilds
+      # them anyway.
+      - name: Cache build artifacts
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: cargo-target-${{ runner.os }}-${{ steps.rustc.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-target-${{ runner.os }}-${{ steps.rustc.outputs.version }}-
+
+      - name: Check formatting
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+
+      - name: Run Clippy
+        run: |
+          set -euo pipefail
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Run tests
+        run: |
+          set -euo pipefail
+          cargo test --all-targets
+
+  addon:
+    name: fcitx5 addon
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 20
+    steps:
+      # fcitx5 is installed for its headers, CMake package and libraries only:
+      # this job builds and inspects the addon, it never loads or starts it.
+      - name: Install fcitx5 and build tools
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed git fcitx5 cmake base-devel
+
+      - uses: actions/checkout@v4
+
+      - name: Build the addon
+        run: |
+          set -euo pipefail
+          bin/build-addon
+
+      - name: Check the addon links against fcitx5
+        run: |
+          set -euo pipefail
+          lib=target/addon/libscribe_commit.so
+          test -f "$lib"
+
+          readelf -d "$lib" | grep -E '\(NEEDED\).*libFcitx5'
+          ldd "$lib" | tee /tmp/addon-ldd.txt
+
+          if grep -q 'not found' /tmp/addon-ldd.txt; then
+              echo "::error::$lib has unresolved shared library dependencies"
+              exit 1
+          fi
+          grep -E 'libFcitx5(Core|Utils)\.so[^ ]* => /' /tmp/addon-ldd.txt

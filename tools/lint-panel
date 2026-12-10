@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Lint the panel QML with the shell's imports resolvable.
+#
+# `qmllint` needs to be told where the `qs.Commons` and `qs.Ui` modules live.
+# Quickshell treats its config directory as the `qs` module root, so a
+# temporary directory with a `qs` symlink to Omarchy's shell gives the linter
+# the same view as the running shell:
+#
+#   tools/lint-panel share/panel/*.qml
+set -euo pipefail
+
+qmllint=${QMLLINT:-/usr/lib/qt6/bin/qmllint}
+if [[ ! -x $qmllint ]]; then
+    qmllint=$(command -v qmllint || true)
+fi
+if [[ -z $qmllint ]]; then
+    echo "qmllint is not installed (looked for /usr/lib/qt6/bin/qmllint and PATH)" >&2
+    exit 1
+fi
+
+omarchy_path=${OMARCHY_PATH:-/usr/share/omarchy}
+if [[ ! -d $omarchy_path/shell ]]; then
+    echo "Omarchy's shell directory is not at $omarchy_path/shell" >&2
+    exit 1
+fi
+if (( $# == 0 )); then
+    echo "usage: $0 <file.qml>..." >&2
+    exit 2
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+ln -s "$omarchy_path/shell" "$work/qs"
+exec "$qmllint" -I "$work" --unqualified disable "$@"

@@ -1,0 +1,9 @@
+{
+  "state.notRunning": "Scribe is not running",
+  "state.idle": "Scribe is ready",
+  "state.connecting": "Scribe is connecting",
+  "state.recording": "Scribe is listening",
+  "state.finalising": "Scribe is transcribing",
+  "state.error": "Scribe hit an error",
+  "tooltip.last": "Last transcript: %1"
+}

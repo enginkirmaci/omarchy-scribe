@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "scribe.panel",
+  "name": "Scribe",
+  "version": "0.1.0",
+  "author": "Scribe contributors",
+  "description": "Dictation state and the last transcript",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Scribe",
+    "description": "Dictation state and the last transcript",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,37 @@
+[Unit]
+Description=Scribe dictation daemon (ElevenLabs Scribe backend for Omarchy)
+# Follow the graphical session: start with it and stop with it, so a daemon
+# never outlives the Wayland connection and the session bus it serves.
+After=graphical-session.target
+PartOf=graphical-session.target
+# After= is ordering only. An `omarchy update` over SSH has a live user manager
+# and no compositor; without this, it would start a daemon that can reach
+# neither Wayland nor the user's session bus, and the later graphical-session
+# target would not restart what is already active.
+ConditionEnvironment=WAYLAND_DISPLAY
+# A missing binary must not become a 203/EXEC restart every 2 s. bin/install
+# renders this to %h/.local/bin/scribe; the package keeps /usr/bin/scribe.
+ConditionPathExists=/usr/bin/scribe
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/scribe daemon
+# The daemon is long-lived and exits 0 on a requested quit, so restart only a
+# real failure, slowly enough that a broken config is visible in the journal
+# instead of filling it.
+Restart=on-failure
+RestartSec=2
+# The daemon holds an API key, spooled audio and the 0600 control socket; keep
+# everything it creates private even if a future path forgets its own mode.
+UMask=0077
+# omarchy osd and omarchy-notification-send read OMARCHY_PATH. uwsm imports the
+# session's value; /usr/share/omarchy is the stock location and the fallback.
+Environment=OMARCHY_PATH=/usr/share/omarchy
+# The daemon reaches fcitx5 on the user's session bus. uwsm imports
+# DBUS_SESSION_BUS_ADDRESS (normally unix:path=%t/bus, the socket dbus.socket
+# publishes). Name the same address so a session that imported none still
+# reaches the bus; on Omarchy both resolve to the same socket.
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus
+
+[Install]
+WantedBy=graphical-session.target

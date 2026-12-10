@@ -1,0 +1,82 @@
+#!/bin/bash
+
+# omarchy:summary=Record dictation using Scribe
+# omarchy:args=<start|stop|toggle>
+
+# Omarchy's dictation wrapper passes one verb and holds its dictation lock only
+# while this script runs, so the adapter must stay tiny and hand the verb to the
+# daemon unchanged: `toggle` (ALT + SPACE) and the hold pair `start`/`stop`
+# (Right Alt) stay distinguishable for the daemon's `auto` policy.
+#
+# A keybind's stderr is invisible. When the daemon is down, say so in a desktop
+# notification; every other failure already carries its own cause on stderr.
+
+not_running="The scribe daemon is not running. Start it with: systemctl --user start omarchy-scribe"
+
+usage() {
+    printf 'Usage: omarchy-dictation-scribe <start|stop|toggle>\n' >&2
+}
+
+notify_not_running() {
+    command -v omarchy-notification-send >/dev/null 2>&1 || return 0
+    omarchy-notification-send \
+        --app-name Scribe \
+        -g "󰍬" \
+        -u normal \
+        "Scribe dictation" \
+        "The daemon is not running. Start it with: systemctl --user start omarchy-scribe" \
+        >/dev/null 2>&1 || true
+}
+
+if (($# != 1)); then
+    usage
+    exit 2
+fi
+
+case $1 in
+start | stop | toggle) ;;
+*)
+    usage
+    exit 2
+    ;;
+esac
+
+# A package install puts `scribe` on PATH. `bin/install` puts the adapter and
+# the binary side by side in ~/.local/bin, which is not always on the graphical
+# session's PATH; invoking the adapter by its full path must still work, so
+# fall back to the binary next to this script.
+scribe_bin=$(command -v scribe 2>/dev/null || true)
+if [[ -z $scribe_bin ]]; then
+    script=${BASH_SOURCE[0]}
+    case $script in
+    */*) script=${script%/*} ;;
+    *) script=. ;;
+    esac
+    sibling=$(cd -- "$script" 2>/dev/null && pwd) || sibling=
+    if [[ -n $sibling && -x $sibling/scribe ]]; then
+        scribe_bin=$sibling/scribe
+    fi
+fi
+if [[ -z $scribe_bin ]]; then
+    printf 'omarchy-dictation-scribe: scribe is not installed; run bin/install or install the omarchy-scribe package\n' >&2
+    exit 127
+fi
+
+# Run the verb first: a running daemon answers in milliseconds and the keybind
+# must not pay for a probe it does not need. Only a failed call is worth a
+# second look, and only `status` can tell "no daemon" apart from a refused
+# command (a bad config, a busy session) without guessing from an exit code.
+# Deliberately not `exec`: that would replace this shell before it could turn a
+# daemon-down failure into the one notification the keybind cannot otherwise
+# show.
+"$scribe_bin" "$1"
+status=$?
+if ((status == 0)); then
+    exit 0
+fi
+
+if [[ $("$scribe_bin" status 2>&1) == *"$not_running"* ]]; then
+    notify_not_running
+fi
+
+exit "$status"

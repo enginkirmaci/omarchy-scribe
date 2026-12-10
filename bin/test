@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+if ! command -v cargo >/dev/null 2>&1; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
+cargo test --all-targets "$@"
+
+# Shell tests cover the parts Rust cannot: the Omarchy adapter's verb mapping
+# and the installer. They run after the Rust suite so a compile or unit-test
+# failure stops early.
+shopt -s nullglob
+shell_tests=(tests/shell/*.sh)
+for test_script in "${shell_tests[@]}"; do
+    printf '==> %s\n' "$test_script"
+    bash "$test_script"
+done
