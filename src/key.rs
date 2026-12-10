@@ -157,6 +157,35 @@ mod tests {
     }
 
     #[test]
+    fn env_wins_over_an_existing_key_file() {
+        let (dir, paths, config) = setup();
+        fs::create_dir_all(&paths.config_dir).unwrap();
+        fs::write(&paths.key_file, "file-key\n").unwrap();
+        let env = Env::new([
+            ("HOME".to_string(), dir.path().to_string_lossy().to_string()),
+            (ENV_KEY.to_string(), "env-key".to_string()),
+        ]);
+
+        let loaded = load(&paths, &config, &env);
+        assert_eq!(loaded.source, Some(KeySource::Env));
+        assert_eq!(loaded.key.unwrap().expose(), "env-key");
+    }
+
+    #[test]
+    fn configured_key_file_wins_over_the_default_file() {
+        let (dir, paths, mut config) = setup();
+        fs::create_dir_all(&paths.config_dir).unwrap();
+        fs::write(&paths.key_file, "default-key\n").unwrap();
+        fs::write(paths.config_dir.join("other-key"), "configured-key\n").unwrap();
+        config.key_file = Some(PathBuf::from("other-key"));
+        let env = Env::new([("HOME", dir.path().to_string_lossy())]);
+
+        let loaded = load(&paths, &config, &env);
+        assert_eq!(loaded.source, Some(KeySource::Configured));
+        assert_eq!(loaded.key.unwrap().expose(), "configured-key");
+    }
+
+    #[test]
     fn default_then_legacy_then_empty() {
         let (dir, paths, config) = setup();
         let env = Env::new([("HOME", dir.path().to_string_lossy())]);

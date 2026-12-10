@@ -576,7 +576,9 @@ async fn transcribe_realtime_streams_pcm16_chunks_then_commits() {
 
         let commit = socket.next().await.unwrap().unwrap();
         let value = pcm_message(&commit);
-        assert_eq!(value["message_type"], "commit");
+        assert_eq!(value["message_type"], "input_audio_chunk");
+        assert_eq!(value["commit"].as_bool(), Some(true));
+        assert_eq!(value["audio_base_64"].as_str(), Some(""));
         socket
             .send(Message::text(
                 r#"{"message_type":"committed_transcript","text":"son"}"#,
@@ -634,7 +636,10 @@ async fn transcribe_pace_none_does_not_wait_100_ms_per_chunk() {
             assert_eq!(value["message_type"], "input_audio_chunk");
         }
         let commit = socket.next().await.unwrap().unwrap();
-        assert_eq!(pcm_message(&commit)["message_type"], "commit");
+        let value = pcm_message(&commit);
+        assert_eq!(value["message_type"], "input_audio_chunk");
+        assert_eq!(value["commit"].as_bool(), Some(true));
+        assert_eq!(value["audio_base_64"].as_str(), Some(""));
         socket
             .send(Message::text(
                 r#"{"message_type":"committed_transcript","text":"done"}"#,

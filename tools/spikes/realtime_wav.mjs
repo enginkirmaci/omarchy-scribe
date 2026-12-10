@@ -144,7 +144,16 @@ async function streamAudio(ws, pcm) {
       }),
     );
   }
-  ws.send(JSON.stringify({ message_type: "commit" }));
+  // The server acts on commit:true in an audio chunk; a bare commit message
+  // does not finalize a segment that ends on speech.
+  ws.send(
+    JSON.stringify({
+      message_type: "input_audio_chunk",
+      audio_base_64: "",
+      commit: true,
+      sample_rate: SAMPLE_RATE,
+    }),
+  );
   return started;
 }
 

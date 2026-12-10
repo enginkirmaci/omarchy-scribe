@@ -94,11 +94,6 @@ struct AudioMessage {
     sample_rate: u32,
 }
 
-#[derive(Serialize)]
-struct CommitMessage {
-    message_type: &'static str,
-}
-
 pub struct RealtimeClient {
     stream: Socket,
     closed: bool,
@@ -132,7 +127,15 @@ impl RealtimeClient {
     }
 
     pub async fn send_audio(&mut self, samples: &[i16]) -> Result<(), RealtimeError> {
-        if samples.is_empty() {
+        self.send_audio_with_commit(samples, false).await
+    }
+
+    async fn send_audio_with_commit(
+        &mut self,
+        samples: &[i16],
+        commit: bool,
+    ) -> Result<(), RealtimeError> {
+        if samples.is_empty() && !commit {
             return Ok(());
         }
         let mut bytes = Vec::with_capacity(samples.len() * 2);
@@ -142,7 +145,7 @@ impl RealtimeClient {
         let message = AudioMessage {
             message_type: "input_audio_chunk",
             audio_base_64: STANDARD.encode(bytes),
-            commit: false,
+            commit,
             sample_rate: SAMPLE_RATE,
         };
         self.send_text(serde_json::to_string(&message).map_err(|error| {
@@ -152,13 +155,12 @@ impl RealtimeClient {
     }
 
     pub async fn commit(&mut self) -> Result<(), RealtimeError> {
-        self.send_text(
-            serde_json::to_string(&CommitMessage {
-                message_type: "commit",
-            })
-            .map_err(|error| RealtimeError::Transport(error.to_string()))?,
-        )
-        .await
+        // An empty audio chunk with `commit: true` is the commit the server
+        // actually acts on. A standalone `{"message_type":"commit"}` was not
+        // enough for a segment that ends on speech: the server kept returning
+        // partials and never a committed transcript. Verified against the live
+        // API in both vad and manual strategies.
+        self.send_audio_with_commit(&[], true).await
     }
 
     pub async fn next_event(&mut self) -> Result<Option<ServerEvent>, RealtimeError> {

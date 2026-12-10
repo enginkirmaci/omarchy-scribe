@@ -127,7 +127,9 @@ async fn sends_audio_then_commit_and_reads_scripted_events() {
 
         let commit = socket.next().await.unwrap().unwrap();
         let commit: Value = serde_json::from_str(commit.to_text().unwrap()).unwrap();
-        assert_eq!(commit["message_type"], "commit");
+        assert_eq!(commit["message_type"], "input_audio_chunk");
+        assert_eq!(commit["commit"].as_bool(), Some(true));
+        assert_eq!(commit["audio_base_64"].as_str(), Some(""));
         socket
             .send(Message::text(
                 r#"{"message_type":"committed_transcript","text":"son"}"#,

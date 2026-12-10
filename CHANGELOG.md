@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-12-11
+
+- Fix: stopping a realtime session commits with an empty `input_audio_chunk`
+  carrying `commit: true`. A bare `{"message_type":"commit"}` did not finalize
+  a segment that ended on speech, so the last words could be missing from a
+  realtime transcript, and from the daemon when stop followed speech
+  immediately. Verified against the live API with a clip that ends on its last
+  word, in both `vad` and `manual` strategies.
+- The realtime spikes commit the same way.
+
 ## 0.1.0 — 2026-12-10
 
 Phase A, the invisible core:

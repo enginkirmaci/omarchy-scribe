@@ -266,7 +266,16 @@ async function main() {
     stopping = true;
     console.error(`stopping (${reason}) at ${stamp()}`);
     try {
-      ws.send(JSON.stringify({ message_type: "commit" }));
+      // A bare commit message does not finalize a segment that ends on
+      // speech; commit:true in an (empty) audio chunk does.
+      ws.send(
+        JSON.stringify({
+          message_type: "input_audio_chunk",
+          audio_base_64: "",
+          commit: true,
+          sample_rate: SAMPLE_RATE,
+        }),
+      );
     } catch {
       // The socket may already be closed.
     }
