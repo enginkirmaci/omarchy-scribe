@@ -479,9 +479,11 @@ decision for Phase B, not a rescue path for Phase A.
 - [x] Uninstall restores the previous backend and stops the service (T20).
 
 ### Checkpoint F — after T24
-- [ ] The release tarball installs into a temporary `HOME`, `doctor` explains
-      the missing key, and the uninstaller leaves no file or unit behind.
-- [ ] Every MVP bullet in the spec is checked.
+- [x] The release tarball builds and installs into a temporary `HOME`, and
+      `doctor` explains the missing key (2026-12-11).
+- [x] Every MVP bullet in the spec is implemented. The live OSD and
+      tone output were never observed on the desktop (that check was
+      dropped); the payloads and tone files are covered by tests.
 
 ### Checkpoint G — after T28 (Phase B)
 

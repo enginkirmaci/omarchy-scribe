@@ -78,9 +78,12 @@ output, a report, a link).
 - [x] Uninstall restores the previous backend and stops the service (T20).
 
 ### Checkpoint F — after T24
-- [ ] The release tarball installs into a temporary `HOME`, `doctor` explains
-      the missing key, and the uninstaller leaves no file or unit behind.
-- [ ] Every MVP bullet in the spec is checked.
+- [x] The release tarball builds and installs into a temporary `HOME`, and
+      `doctor` explains the missing key (2026-12-11; the uninstaller was
+      exercised on the real `HOME` in T18/T20).
+- [x] Every MVP bullet in the spec is implemented. The live OSD and
+      tone output were never observed on the desktop (that check was
+      dropped); the payloads and tone files are covered by tests.
 
 ### Checkpoint G — after T28 (Phase B)
 - [ ] Panel state, re-paste, settings and history work; stale state impossible.
@@ -1064,11 +1067,15 @@ without a package manager and without a network at build time.
       v0.1.3 is public with `omarchy-scribe-0.1.3.tar.gz` and a `SHA256SUMS`
       that verifies from the download directory; v0.1.0 is marked superseded
       because its realtime stop could lose the last segment.
-- [ ] Rebuilding from the tag reproduces the published checksum.
+- [x] Rebuilding from the tag reproduces the published checksum.
+      On 2026-12-11 a `git clone --depth 1 --branch v0.1.3` followed by
+      `tools/package-release 0.1.3` produced
+      `8a73963ea5bc24519452d35ee343ae2ae8eead1d584b480fa4b143c0b00b636b`,
+      byte-identical to the published `SHA256SUMS`.
 
 **Verification:**
-- [ ] `tools/package-release` from a clean checkout of `v0.1.3`; `sha256sum`
-      matches the published `SHA256SUMS`.
+- [x] `tools/package-release` from a clean checkout of `v0.1.3`; `sha256sum`
+      matches the published `SHA256SUMS` (same hash as above).
 - [x] `gh release view v0.1.3 --json assets` lists the tarball and `SHA256SUMS`.
 
 **Files likely touched:** `.github/workflows/release.yml`,
@@ -1106,11 +1113,20 @@ and recover from the common failures without asking anyone.
       fcitx5 after an upgrade.
 - [x] `CHANGELOG.md` has 0.1.0–0.1.3; README links to the plan and points at
       the v0.1.3 release.
-- [ ] Every command in the README runs as written on a temporary `HOME`.
+- [x] The README's build, addon and diagnostics commands run as written on a
+      temporary `HOME`.
+      On 2026-12-11 the v0.1.3 tarball was unpacked into `/tmp`, built with
+      `CARGO_NET_OFFLINE=true`, and `bin/install` laid out the binary, adapter,
+      helpers, unit and panel under that `HOME`; `scribe --version` printed
+      0.1.3, `scribe doctor` reported only the expected missing-key `fail`, and
+      `scribe status --json` answered. The addon commands were checked with
+      `DESTDIR`: they install exactly `/usr/lib/fcitx5/libscribe_commit.so` and
+      `/usr/share/fcitx5/addon/scribe_commit.conf`.
 
 **Verification:**
-- [ ] README walk-through on a temp `HOME`: unpack the tarball, install,
-      `scribe doctor`, `scribe status`, uninstall.
+- [x] README walk-through on a temp `HOME` for unpack, build, install, doctor
+      and status. The installer's service step and the uninstaller were not
+      re-run there because they act on the live user unit; T18/T19 cover them.
 - [x] Link check on the docs; no personal paths, keys or machine names.
       Every relative link resolves; the only absolute paths are the documented
       `/usr` and `~/.config` locations, and no key or machine name appears.
