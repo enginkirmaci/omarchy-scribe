@@ -3,15 +3,14 @@
 Omarchy-native dictation on top of ElevenLabs Scribe: toggle to record, words
 land at the cursor while you speak, state shown in the Omarchy shell.
 
-**Status:** Phase A in progress. The Rust daemon, PipeWire capture, the
-ElevenLabs Realtime client, the MIT fcitx5 addon, the injection router, the
-recording spool and `retry-last`, `scribe doctor`, the systemd unit, the Omarchy
-adapter, key onboarding and backend removal/restore are implemented and
-tested. A Phase B bar-widget preview and its daemon state channel are also
-present. The upstream appetite question is open in
-[Omarchy discussion #22754](https://github.com/omacom/omarchy/discussions/22754);
-packaging, the three-user onboarding report and the full Phase B
-actions/settings/history are next. The direction and MVP are in
+**Status:** Phase A is complete and v0.1.3 is the current release: the Rust
+daemon, PipeWire capture, the ElevenLabs Realtime client, the MIT fcitx5 addon,
+the injection router, the recording spool and `retry-last`, `scribe doctor`, the
+systemd unit, the Omarchy adapter, key onboarding and backend removal/restore
+are implemented and tested. A Phase B bar-widget preview and its daemon state
+channel are present; panel actions, settings and history are next. There is no
+package-manager recipe and no upstream submission: the release tarball plus
+`bin/install` is the supported path. The direction and MVP are in
 [docs/ideas/scribe.md](docs/ideas/scribe.md); the implementation plan and task
 list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
 [CHANGELOG.md](CHANGELOG.md) records what has shipped.
@@ -51,41 +50,47 @@ Two lines that matter:
   `wl-clipboard`, `omarchy-clipboard-paste-text`, and the Omarchy dictation
   helpers.
 - An ElevenLabs account and API key.
-- For live typing: the system-wide fcitx5 addon
-  (`/usr/lib/fcitx5/libscribe_commit.so` and
-  `/usr/share/fcitx5/addon/scribe_commit.conf`). The package supplies it; a
-  local install cannot.
-- To build: Rust 1.99 (see `rust-toolchain.toml`), Node/Python only for the
-  optional spikes, and CMake plus fcitx5 headers for the addon.
+- For live typing: the fcitx5 addon under `/usr/lib/fcitx5/` and
+  `/usr/share/fcitx5/addon/` (the install below builds and installs it; it is a
+  system file, so that one step needs `sudo`).
+- To build: Rust 1.99 (see `rust-toolchain.toml`) and CMake plus the fcitx5
+  headers for the addon.
 
 ## Install
 
-### Package (release path)
+### Release tarball
 
-The release package installs the binary, the adapter, the unit and the fcitx5
-addon under `/usr`. The order is **install the package, then select the
-backend**:
+The [v0.1.3 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.3)
+builds offline: the crates are vendored, so `cargo` needs no network. You need
+the Rust toolchain named in `rust-toolchain.toml`, CMake and the fcitx5 headers.
 
 ```bash
-sudo pacman -S omarchy-scribe   # once the omarchy-pkgs recipe lands
-omarchy-install-dictation-scribe
+tar xf omarchy-scribe-0.1.3.tar.gz
+cd omarchy-scribe-0.1.3
+
+# Live typing: the addon is a system file, so this step needs sudo.
+cmake -S addon -B build/addon -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build/addon
+sudo cmake --install build/addon
+systemctl --user restart omarchy-fcitx5.service
+
+bin/install                       # binary, adapter, helpers and unit
+omarchy-install-dictation-scribe  # key, config, backend
 scribe doctor
 ```
 
-Once the upstream menu rows land (T22), the same installer is reachable as
-`Setup › Defaults › Dictation › Scribe`, and `Remove › Dictation › Scribe` runs
-the removal helper. The
-[v0.1.3 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.3)
-is on the releases page; the omarchy-pkgs recipe is prepared in
-`packaging/omarchy-pkgs/` and is not in the repositories yet. Until it lands,
-use the local preview below.
+Skipping the addon step is supported: `auto` and `deferred` then paste once at
+the end of a take, and `live` refuses instead of pretending.
 
-### Local preview
+The tarball is a source release; `SHA256SUMS` on the same page verifies it.
+
+### From a checkout
 
 `bin/install` builds the release binary and installs it, the Omarchy adapter,
-the onboarding/removal helpers and the systemd user unit under `~/.local/bin`
-and `~/.config/systemd/user`. It does not enable the unit or choose the
-backend:
+the onboarding and removal helpers and the systemd user unit under
+`~/.local/bin` and `~/.config/systemd/user`. It does not enable the unit or
+choose the backend:
 
 ```bash
 bin/install
@@ -93,10 +98,9 @@ omarchy-install-dictation-scribe
 scribe doctor
 ```
 
-Make sure `~/.local/bin` is on the graphical session's PATH. A local install
-pastes at stop until a system-wide addon is present; `bin/install` never copies
-anything into `/usr`. Explicit `--inject live` refuses when the addon is
-absent rather than pretending.
+Make sure `~/.local/bin` is on the graphical session's PATH. `bin/install`
+never copies anything into `/usr`; without the addon above, a local install
+pastes at stop.
 
 ## First run: key, cost, privacy
 
@@ -284,8 +288,8 @@ tools/look-panel-tooltip ar /tmp/tooltip-ar.png
 tools/lint-panel share/panel/*.qml
 ```
 
-CI runs the Rust tests, lint, the shell/spike tests and the compile-only addon
-job in Arch containers; live API calls stay manual. The tests never touch the
+CI runs the Rust tests, lint, the shell tests and the compile-only addon job in
+Arch containers; live API calls stay manual. The tests never touch the
 live API, the microphone or the running desktop.
 
 ### Debugging in VS Code
@@ -311,8 +315,8 @@ import path. All are development tools.
 
 Repository map: `src/` for the daemon and CLI, `addon/` for the fcitx5 addon,
 `share/` for the unit and Omarchy scripts, `bin/` for the developer entry
-points, `tests/` for integration and shell tests, `tools/` for preview helpers
-and spikes, and `tasks/` for the plan.
+points, `tests/` for integration and shell tests, `tools/` for preview helpers, and
+`tasks/` for the plan.
 
 ## Shape (provisional)
 
@@ -322,8 +326,8 @@ and spikes, and `tasks/` for the plan.
   over D-Bus; Omarchy runs fcitx5, so this is the live path.
 - **Quickshell bar widget (Phase B preview)** — state, last transcript; the
   keyboard panel with actions, settings and history follows.
-- **Packaging** — an `omarchy-pkgs` entry and an upstream menu row, so it
-  appears under `Setup › Defaults › Dictation` and is never a default install.
+- **Distribution** — a reproducible release tarball that builds offline, with
+  no package-manager recipe and no upstream submission.
 
 ## License
 

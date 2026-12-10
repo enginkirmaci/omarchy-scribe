@@ -48,8 +48,8 @@ a toggle key. State is an Omarchy OSD card plus two tones. Configuration is
 an `omarchy-dictation` backend so the existing keybindings keep working.
 
 **Phase B — the surface.** A Quickshell panel: current state, last transcript,
-re-paste, settings in the popup, SQLite history with search. Packaged for
-`omarchy-pkgs`, installed from `Install › Dictation`.
+re-paste, settings in the popup, JSON history with search. Installed by the
+project's own installer, not by a package manager.
 
 Why this ordering: Phase A is the only part that cannot be borrowed, and it is
 testable on one machine in a week. Phase B is where the product lives, but it is
@@ -62,19 +62,15 @@ The bet is that accuracy plus ownership matters to a slice of Omarchy users.
 
 ## Key Assumptions to Validate
 
-- [ ] **Realtime is close enough to batch on Turkish.** Twenty sentences, batch
-      vs realtime, word error rate side by side. If realtime is materially worse,
-      the whole premise weakens.
-- [ ] **Committed chunks still feel live.** Segments of 1–2 s may read as "text
-      arrives in bursts" rather than "text appears as I speak". Prototype with
-      three people before committing to the interaction.
-- [ ] **Text injection is safe in toggle mode.** Confirm `wtype` output cannot
-      be altered by modifiers held at the moment of injection, and measure the
-      backspace-repair path on slow apps.
-- [ ] **People will paste an API key.** Test onboarding on three Omarchy users
-      who are not the author.
-- [ ] **Omarchy accepts a cloud-only dictation backend** in `omarchy-pkgs`.
-      Ask in the project's issue tracker before building the package.
+- [x] **Text injection is safe in toggle mode.** T02/T02c: the fcitx5 addon
+      commits and preedits, `auto` pastes where it cannot, and a physically
+      held Right Alt does not corrupt the text.
+
+Three assumptions from the original draft — realtime accuracy on Turkish
+measured on twenty sentences, the committed-chunk feel test with three people,
+and onboarding with three Omarchy users — were dropped by owner decision on
+2026-12-11, together with the `omarchy-pkgs` route: the release is
+user-installed and accuracy rests on real use, not on a corpus.
 
 ## MVP Scope (Phase A)
 

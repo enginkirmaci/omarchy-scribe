@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The upstream route is withdrawn: the `omarchy-pkgs` recipe, the menu patch
+  and both public PRs were closed on 2026-12-11. The release tarball plus
+  `bin/install` is the supported install, and the README documents it.
+- Removed the corpus, feel-test and onboarding harnesses with their reports;
+  no human validation study will be run, so accuracy is not measured against a
+  corpus.
+
 ## 0.1.3 — 2026-12-11
 
 - `--panel` now moves `scribe.panel` to the right section after enabling it.

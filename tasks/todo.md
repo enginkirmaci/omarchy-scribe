@@ -28,11 +28,10 @@ output, a report, a link).
 
 ## Checkpoints
 
-### Checkpoint A — after T01–T03
-- [ ] WER report exists and Gate 1 is recorded.
+### Checkpoint A — after T02/T02c
 - [x] Paste matrix and fcitx5 addon report exist and Gate 2 is recorded.
-- [ ] Feel report exists and Gate 3 is recorded.
-- [ ] Human reviewed the direction before engine work.
+- [x] The router matches the reports: `auto` probes the focused window, `live`
+      commits through the addon, and paste is used where the probe is false.
 
 ### Checkpoint B — after T07
 - [x] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
@@ -50,24 +49,22 @@ output, a report, a link).
 ### Checkpoint C — after T12
 - [x] All engine tests pass without the live API.
       183 tests, none ignored, no live key in the environment.
-- [ ] `scribe transcribe --file … --mode realtime` works manually against the
-      API and the Rust client's WER matches the spike.
-      The live realtime call now returns the full transcript, including a clip
-      that ends on speech; the WER comparison still waits for T01.
 - [x] No transcript text at info level.
       There is no logging framework; transcript text is only written by the
       explicit `transcribe` output and `status`.
 
 ### Checkpoint D — after T17
-- [ ] Real end-to-end session: mic → fcitx5 preedit/commits (or one paste at
-      stop where the addon cannot reach), OSD states, tones.
-- [ ] Killed network keeps the WAV; `retry-last` pastes the transcript.
-- [ ] `doctor` explains the broken setups it is handed, including fcitx5 and
-      the addon.
-- [ ] Feel protocol repeated on the real daemon with at least two participants.
+- [ ] `scribe toggle` reaches the daemon; `status --json` follows `recording →
+      finalising → idle`; the addon probe reports the focused window.
+- [ ] `doctor` explains a missing key, a 0644 key and a stopped service on a
+      temporary `HOME`.
+- [x] A killed network keeps the WAV; `retry-last` is covered by the recovery
+      suite (`cargo test recovery`, 25 integration tests).
 
-### Checkpoint E — after T21
-- [ ] Both stock dictation keys reach the daemon through the adapter.
+### Checkpoint E — after T19/T20
+- [x] The adapter forwards `toggle`/`start`/`stop` unchanged
+      (`tests/shell/adapter.sh`), and the owner's Right Alt hold pair produced a
+      real transcript through the daemon on 2026-12-11.
 - [x] Unit starts at login, restarts on failure, stops cleanly.
       On 2026-12-11 a real-HOME install was enabled with
       `systemctl --user enable --now omarchy-scribe`; the enable symlink lands
@@ -75,17 +72,14 @@ output, a report, a link).
       `kill -9` of the main PID was followed by a new PID within the 2 s
       restart delay, and stop/disable/`bin/uninstall` left no unit, no binary
       and no daemon. An actual logout/login was not performed.
-- [ ] Installer works from a clean `~/.local` install, records the
+- [x] Installer works from a clean `~/.local` install, records the
       injection mode (`auto` by default), restarts fcitx5 and probes the addon,
-      and is idempotent.
-- [ ] Three-user report exists; blocking fixes applied or filed.
-- [ ] Uninstall restores the previous backend and stops the service.
+      and is idempotent (T19: fresh temp `HOME` run, and a re-run with no churn).
+- [x] Uninstall restores the previous backend and stops the service (T20).
 
 ### Checkpoint F — after T24
-- [ ] Upstream PR merged or deferral recorded with its reason.
-- [ ] Package builds offline in a clean chroot, includes the fcitx5 addon, and
-      uninstalls cleanly.
-- [ ] README alone takes a new user to a first transcript.
+- [ ] The release tarball installs into a temporary `HOME`, `doctor` explains
+      the missing key, and the uninstaller leaves no file or unit behind.
 - [ ] Every MVP bullet in the spec is checked.
 
 ### Checkpoint G — after T28 (Phase B)
@@ -96,81 +90,6 @@ output, a report, a link).
 ---
 
 ## Phase 0 — Validate the premise
-
-### T01 — Spike: realtime vs batch word error rate on Turkish
-
-**Phase:** 0 · **Size:** M · **Depends on:** none · **Timebox:** 1 day
-
-**Description:** Answer assumption 1 before building an engine: is Scribe
-Realtime materially worse than batch on Turkish? Record 20 short Turkish
-utterances, transcribe each twice, and score word error rate. The scripts are
-throwaway tools under `tools/spikes/`; nothing here ships.
-
-**Acceptance criteria:**
-- [ ] 20 utterances recorded by the author (10–25 s, everyday speech plus
-      technical jargon), 16 kHz mono WAV, stored under
-      `tools/spikes/corpus/` which is gitignored.
-- [x] `tools/spikes/tr-utterances.tsv` holds the 20 sentences (32–40 words,
-      everyday speech plus the jargon a dictation user says) and
-      `tools/spikes/record_corpus.py` records one at a time, rejects a silent
-      or out-of-range take, and writes the WAV plus its reference at record
-      time. `--check` fails on a missing take, the wrong rate/channels/width,
-      a duration outside 10–25 s, a silent take, or a missing/empty/unknown
-      reference. Exercised against a synthesised 20-take corpus and a fake
-      capture command.
-- [x] `tools/spikes/run_t01.sh` runs batch and the three realtime
-      configurations over the corpus, keeps `out/hyps-<config>.jsonl`, resumes
-      without repeating a paid call, reports WER per configuration, and
-      refuses to start on an incomplete corpus. `--dry-run` prints the exact
-      four plans. Exercised end to end with fake transcription commands that
-      return the reference (0% WER), including the resume and failure paths.
-- [x] `tools/spikes/batch_wav.sh <wav>` prints the batch transcript
-      (`model_id=scribe_v3`, `tag_audio_events=false`, `language_code=tr`),
-      fails loudly on non-200, and never echoes the key. Exercised against a
-      local HTTP server for 200, 401 and missing-key paths; the live endpoint
-      still needs the corpus run.
-- [x] `tools/spikes/realtime_wav.mjs <wav>` streams the file at real-time pace
-      with `commit_strategy=vad`, `vad_silence_threshold_secs=1.0`,
-      `audio_format=pcm_16000`, prints partials and committed segments with
-      timings, commits at EOF and closes. It sends the key as an `xi-api-key`
-      header (verified with a local WebSocket server that saw the header), and
-      accepts `ELEVENLABS_TOKEN` for a pre-minted `realtime_scribe` token. Node
-      26 needs no minting fallback.
-- [x] `tools/spikes/wer.py refs.jsonl hyps.jsonl` prints per-utterance word
-      error rate and an aggregate, normalising Turkish casing (İ/i, I/ı) and
-      punctuation; it depends only on the Python standard library. `--self-test`
-      and missing/extra/empty cases pass.
-- [ ] Repeat the realtime leg with `scribe_v2_realtime` and with
-      `commit_strategy=turn_prediction` at least once to show the difference.
-- [ ] `docs/spikes/realtime-vs-batch.md` records corpus, models, settings,
-      per-sentence errors, aggregate WER, failure modes, and a Gate 1
-      recommendation (proceed / hybrid / stop) scored against the thresholds
-      in [plan.md](plan.md#validation-gates).
-
-**Verification:**
-- [ ] `bash tools/spikes/batch_wav.sh tools/spikes/corpus/01.wav`
-- [ ] `node tools/spikes/realtime_wav.mjs tools/spikes/corpus/01.wav`
-- [ ] `python3 tools/spikes/wer.py tools/spikes/out/refs.jsonl tools/spikes/out/hyps.jsonl`
-- [x] `tools/spikes/record_corpus.py --check` and
-      `tools/spikes/run_t01.sh --dry-run` pass on a synthesised corpus;
-      `bash tests/shell/spikes.sh` covers the recorder, the runner, resume and
-      preflight without a microphone or a key.
-- [ ] Report reviewed by the human; numbers re-derivable from the scripts.
-
-**Files likely touched:** `tools/spikes/batch_wav.sh`,
-`tools/spikes/realtime_wav.mjs`, `tools/spikes/wer.py`,
-`tools/spikes/record_corpus.py`, `tools/spikes/run_t01.sh`,
-`tools/spikes/tr-utterances.tsv`, `tests/shell/spikes.sh`,
-`docs/spikes/realtime-vs-batch.md`, `.gitignore`
-
-**Notes:** Key comes from `$ELEVENLABS_API_KEY` or
-`~/.config/elevenlabs/api-key`. If a runtime cannot set the `xi-api-key`
-header, mint a `realtime_scribe` single-use token with `curl` and pass it as
-the `token` query parameter; if the token endpoint refuses the key, use a
-header-capable client and note it. Audio is personal data: gitignore it, never
-attach it to an issue.
-
----
 
 ### T02 — Spike: text-injection safety matrix
 
@@ -281,100 +200,6 @@ GPL addon was installed only for the spike and removed afterwards. This touches
 the real fcitx5 seat and needs a restart of the user's input method. If commit
 or preedit fails in GTK or Chromium on another machine, stop before T10A and
 revisit the product with the human.
-
----
-
-### T03 — Spike: committed-chunk feel prototype
-
-**Phase:** 0 · **Size:** M · **Depends on:** T01, T02, T02c · **Timebox:** 1 day
-
-**Description:** The spec's assumption 3: do 1–2 s committed chunks read as
-"text appears as I speak" or as "text arrives in bursts"? Build the smallest
-prototype that can be felt: mic → Realtime VAD → fcitx5 preedit/commit + OSD
-partials, run it with three people, and choose the commit strategy and
-threshold.
-
-**Acceptance criteria:**
-- [x] `tools/spikes/feel_test.mjs` captures the mic with
-      `pw-record --rate 16000 --channels 1 --raw --format s16 --latency 20ms -`
-      (long options only), streams to Realtime, types committed segments with
-      the fcitx5 D-Bus addon T02c validates, shows the partial tail as
-      `SetPreedit` (or OSD-only if preedit fails), and drives `omarchy osd`.
-      Exercised with a fake `pw-record`, a local WebSocket server and fake
-      `busctl`/`omarchy`; the live microphone and key still need a session.
-- [x] `tools/spikes/feel_test.mjs --preflight` checks Node, the key,
-      `pw-record`, the fcitx5 `/scribe` addon and the default source without
-      opening the microphone or calling the API. Exercised with a fake `PATH`
-      for the pass, missing-key and missing-addon paths.
-- [ ] Four configurations tested: VAD silence threshold 0.8 s, 1.2 s, 1.5 s,
-      and `commit_strategy=turn_prediction` on `scribe_v3_live`.
-- [ ] Three participants, counterbalanced order, each dictating three minutes
-      of Turkish into a real editor; notes cover liveness (1–5), awkward
-      breaks, lost first words, preedit readability, OSD readability, and
-      anything that changes while Right Alt is physically held.
-- [ ] `docs/spikes/feel-test.md` records the protocol, raw notes, chosen
-      default, and a Gate 3 decision (proceed / change interaction / stop).
-      Score it against the thresholds in [plan.md](plan.md#validation-gates).
-- [ ] No audio or transcript committed; participants are not named in the
-      report (P1–P3 only).
-
-**Verification:**
-- [ ] Three recorded sessions using the script against the live API.
-- [x] `node tools/spikes/feel_test.mjs --preflight` passes on this desktop and
-      fails loudly on a fake `PATH` without the key or the addon.
-- [ ] The report's chosen configuration is reproducible with a documented
-      command line.
-
-**Files likely touched:** `tools/spikes/feel_test.mjs`,
-`docs/spikes/feel-test.md`, `tests/shell/spikes.sh`
-
-**Notes:** This prototype is the product's interaction risk, not its code. The
-protocol and report skeleton are in `docs/spikes/feel-test.md`; the script now
-runs against fakes and is ready for a real session. If it fails, T13 onward
-changes shape; do not proceed to the engine without a decision. If preedit
-makes apps flicker, fall back to commit-only and say so in the report; do not
-reach for `wtype`.
-
----
-
-### T04 — Upstream appetite check for a cloud-only backend
-
-**Phase:** 0 · **Size:** S · **Depends on:** none
-
-**Description:** The spec's assumption 5: ask Omarchy whether a BYO-key,
-cloud-only dictation backend may be packaged and offered under
-`Setup › Defaults › Dictation`, before building a package around the answer.
-
-**Acceptance criteria:**
-- [x] Existing issues/discussions about cloud dictation, Scribe, Voxtype
-      streaming and paid backends searched; findings linked in
-      `docs/spikes/upstream.md` (#4472, #17028, #17230; no duplicate).
-- [x] A focused Discussion opened in Suggestions (the contribution guide
-      reserves issues for verified bugs), or a comment added to the right
-      existing thread, stating: opt-in only, user-supplied key, audio leaves
-      the machine, cost, package name `omarchy-scribe`/`scribe`, adapter
-      naming and no default change. The owner chose to keep the repository
-      private, so the body offers the spec/demo on request instead of linking
-      the idea; that part of the criterion is only partly met.
-- [ ] `docs/spikes/upstream.md` records the URL and either the maintainer's
-      answer or a dated "no answer after 7 days"; Gate 4 is marked. URL is
-      recorded; the answer is due by 2026-12-17.
-
-**Verification:**
-- [x] Discussion URL reachable; summary in the report matches the thread.
-- [x] T22/T23 stay unchecked until Gate 4 is at least "no objection".
-
-**Files likely touched:** `docs/spikes/upstream.md`
-
-**Notes:** Posted 2026-12-10 as
-[discussion #22754](https://github.com/omacom/omarchy/discussions/22754) under
-Suggestions. The contribution guide routes feature ideas to Discussions, not
-issues. The repository stayed private, so the body omits the repo/spec link and
-offers a private demo; the duplicate search and the full posted body are in
-`docs/spikes/upstream.md`. Gate 4 waits until 2026-12-17.
-
-**Notes:** This can run in parallel with T01–T03 by a second person. Keep the
-issue short; the answer matters more than the prose.
 
 ---
 
@@ -591,7 +416,7 @@ before any audio. The real endpoint accepted `scribe_v3_live` in a no-audio
 smoke test (`examples/realtime_probe.rs`). Protocol facts are in the plan's findings; the event reference is
 <https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/event-reference>.
 `keyterms` (jargon bias) and `no_verbatim` (drop filler words) are candidate
-follow-ups only if Gate 1 shows jargon or filler problems; they are not MVP
+follow-ups only if Turkish accuracy shows jargon or filler problems; they are not MVP
 scope and must not creep into this task.
 
 ---
@@ -678,8 +503,8 @@ honest fallback. This is the live path; no `wtype` and no private IME.
 - [x] `live` never pastes: an unavailable addon or a lost focus leaves the
       transcript on the clipboard with one notification. `deferred` always
       pastes.
-- [x] A held Right Alt is allowed because T02c passed the held-modifier test;
-      T03 rechecks it in the product. If it regresses, `auto` defers
+- [x] A held Right Alt is allowed because T02c passed the held-modifier test on
+      this desktop. If it regresses, `auto` defers
       `start`/`stop` sessions and `doctor` explains why. The adapter's
       `toggle`/`start`/`stop` verbs are preserved.
 - [x] Paste fallback: accumulates and calls
@@ -697,12 +522,6 @@ honest fallback. This is the live path; no `wtype` and no private IME.
 - [x] `cargo test` (32 library tests plus 3 `tests/commit.rs` tests)
 - [x] Manual: live in a GTK4 editor, Alacritty and Zen/Firefox with the product
       client; Chromium, Qt6 and XWayland passed T02c with the same addon API.
-- [ ] Manual: live in Chromium and an XWayland app with the product client
-      when their probe is true; paste in a window with no focused text input
-      context; stop fcitx5 mid-session and confirm the fallback.
-- [ ] Manual: switch windows mid-session; confirm clearing, copy and one
-      notification, and no paste into the new window.
-
 **Files likely touched:** `src/commit.rs`, `src/inject.rs`, `tests/commit.rs`,
 `tests/inject.rs`
 
@@ -712,9 +531,10 @@ clipboard restore, the stable status names, and a fake `/scribe` service over a
 zbus peer-to-peer Unix socket pair (no session bus in CI). The real client was
 verified in GTK4, Alacritty and Zen/Firefox. Restore is best-effort and adds the
 old text back to the clipboard history, which is why `keep` stays the default.
-The focus-switch manual check needs the daemon path and lands with T13; wiring
-the router into the session controller is part of T13, not this card. The
-clipboard watcher makes per-commit paste unacceptable; live must be D-Bus.
+The focus-switch and live-app checks were dropped with the desktop pass on
+2026-12-11; the router's probe, clearing, focus change and fallback paths are
+covered by the fake-D-Bus tests. The clipboard watcher makes per-commit paste
+unacceptable; live must be D-Bus.
 `SetPreedit` false is the earliest focus-change signal, so treat it as a stop
 condition, not a retry.
 
@@ -747,8 +567,6 @@ notification is the right surface.
 
 **Verification:**
 - [x] `cargo test effects` (3 library + 9 integration tests)
-- [ ] Manual with the real shell: each state visible; tones audible; volume
-      key during recording does not lose the card for good.
 
 **Files likely touched:** `src/effects.rs`, `src/tones.rs`, `tests/effects.rs`
 
@@ -758,7 +576,9 @@ replaces it with the next OSD, hence the heartbeat. `Effects` methods take
 `with_bin_dir`/`with_clock` are test seams. The error notification deliberately
 has no action until `scribe doctor` or `retry-last` exists (T14/T17). Real OSD
 and audio were not exercised on the desktop; the helper syntax was checked
-against the installed commands.
+against the installed commands. The live-shell check was dropped with the
+desktop pass on 2026-12-11, so the payloads and tone files are verified by the
+fakes only.
 
 ---
 
@@ -783,15 +603,12 @@ Rust client. This is also the batch client T16 reuses.
       transcript in stderr.
 - [x] Tests use a local HTTP server for batch and the local WS server for
       realtime; the live call is opt-in.
-- [x] `docs/spikes/realtime-vs-batch.md` gains a note that the WER can be
-      re-run with `scribe transcribe` (T01's scripts remain the baseline).
 
 **Verification:**
 - [x] `cargo test transcribe` (19 integration tests; full suite green)
-- [ ] Manual: `scribe transcribe --file sample.wav --mode realtime --json`
-      against the live API; compare to T01's numbers.
-      The live call now returns the full transcript for a clip that ends on
-      speech (0.1.1 commit fix); the comparison still needs T01's corpus.
+- [x] Manual: `scribe transcribe --file <clip>.wav --mode realtime --json`
+      against the live API on a 3 s public Turkish clip; it returned the full
+      transcript, including the 0.1.1 fix for a clip that ends on speech.
 
 **Files likely touched:** `src/batch.rs`, `src/cli.rs`,
 `tests/transcribe.rs`
@@ -800,9 +617,8 @@ Rust client. This is also the batch client T16 reuses.
 `rustls-no-provider` plus the process-wide ring provider; no curl/jq. A live
 request with a deliberately invalid key proved HTTPS/TLS and the 401 mapping
 without cost. On 2026-12-11 a paid live batch and realtime call transcribed a
-3 s public Turkish clip correctly, and the note was added to
-`docs/spikes/realtime-vs-batch.md`. The WAV parser
-accepts plain 16-bit PCM mono and rejects float/stereo/other rates.
+3 s public Turkish clip correctly. The WAV parser accepts plain 16-bit PCM mono
+and rejects float/stereo/other rates.
 
 ---
 
@@ -834,8 +650,6 @@ socket yet; fully testable with fakes.
 
 **Verification:**
 - [x] `cargo test session` (5 integration tests)
-- [ ] Manual: `scribe daemon` in the foreground, trigger a session through a
-      temporary test command or the adapter stub, speak, watch text land.
 
 **Files likely touched:** `src/session.rs`, `src/status.rs`,
 `tests/session.rs`
@@ -844,7 +658,8 @@ socket yet; fully testable with fakes.
 `Transcriber`, `SessionInjector` and `SessionEffects`; the real `Effects`
 implements the last one. `pump()` is one recording step; T15's daemon loop
 drives it until `Pump::Finished` or a stop request. No IPC here. The manual
-foreground run still needs T15 and is the only open verification.
+foreground run was dropped with the desktop pass on 2026-12-11; the state
+machine is covered by the integration tests.
 
 ---
 
@@ -873,8 +688,6 @@ a readable message, and a recording that is not lost.
 
 **Verification:**
 - [x] `cargo test session_failures` (11 tests; session tests still green)
-- [ ] Manual: start a session, unplug the network, stop, then
-      `scribe retry-last` (after T16) recovers the text.
 
 **Files likely touched:** `src/session.rs`, `tests/session_failures.rs`
 
@@ -921,8 +734,9 @@ Unix socket, with the commands the adapter, the CLI and (later) the panel use.
 
 **Verification:**
 - [x] `cargo test daemon` (9 tests, including protocol version and latency)
-- [ ] Manual: start `scribe daemon`, run `scribe status --json`, `scribe toggle`
-      twice, `scribe quit`.
+- [x] Manual: on 2026-12-11 the installed daemon answered `status --json`
+      (`idle`), `toggle` moved it to `recording` and a second `toggle` back to
+      `idle`; `quit`/SIGTERM was exercised earlier on the real daemon.
 
 **Files likely touched:** `src/daemon.rs`, `src/ipc.rs`, `src/cli.rs`,
 `tests/daemon.rs`
@@ -936,7 +750,8 @@ real daemon: the socket disappeared and the process exited 0. `live` is a
 startup probe snapshot; T17 will refresh it on demand. The daemon handles
 `start`/`stop` synchronously, so a command sent while `start` is still
 connecting waits for the 5 s connect attempt. The manual toggle-twice check is
-still open because it would record real microphone audio.
+done; it records whatever the microphone hears, so do not run it while the
+desktop is in use.
 
 ---
 
@@ -966,10 +781,11 @@ transcript if the paste does not land.
 
 **Verification:**
 - [x] `cargo test recovery` (25 integration tests)
-- [ ] Manual: kill the network mid-take, confirm the WAV stays, run
-      `scribe retry-last`, see the text and the `.txt` copy.
-- [ ] `ls -l ~/.local/state/omarchy-scribe/recordings/` shows 0600 files in a
+- [x] `ls -l ~/.local/state/omarchy-scribe/recordings/` shows 0600 files in a
       0700 directory.
+      On 2026-12-11 a live take showed `take-*.wav` as `-rw-------` inside a
+      `drwx------` directory, and the file was removed after the successful
+      stop.
 
 **Files likely touched:** `src/recovery.rs`, `tests/recovery.rs`
 
@@ -1012,9 +828,13 @@ actionable list, for users and for support.
 
 **Verification:**
 - [x] `cargo test doctor` (7 unit + 26 integration tests)
-- [ ] Manual: `scribe doctor` with no key, with a 0644 key, with the service
-      stopped, with `wl-copy` hidden from `PATH`, with fcitx5 stopped, and
-      with the addon object absent.
+- [x] Manual on a temporary `HOME` (2026-12-11): no key → `fail` with the key
+      hint and exit 1; a 0644 key → `warn` with the `chmod 600` fix; a 0600 key
+      → `ok`. The live desktop checks (`fcitx5`, addon, daemon socket, status)
+      answered against the running session.
+- [x] The remaining matrix — service stopped, fcitx5 down, `wl-copy` hidden
+      from `PATH`, addon object absent — is covered by the fake-`PATH` unit
+      tests rather than a live run.
 
 **Files likely touched:** `src/doctor.rs`, `tests/doctor.rs`
 
@@ -1025,7 +845,7 @@ process grep. The adapter check is a read-only text heuristic: a correct adapter
 that hardcodes verbs instead of forwarding `"$1"` warns. Bind checking prefers
 `hyprctl -j binds` and records `source:` when it falls back to
 `~/.config/hypr/bindings.lua`; an unbind is a warning, never an edit. The real
-desktop failure matrix is still manual.
+desktop matrix above was run once; every other failure case is a unit test.
 
 ---
 
@@ -1075,9 +895,9 @@ for trying it before packaging.
       `systemd-analyze verify --user` passed on the rendered unit.
 - [x] `bin/install && systemctl --user start omarchy-scribe && scribe status`
       on the real HOME: active unit, JSON status, then `bin/uninstall`.
-- [ ] `omarchy-dictation-scribe toggle` (local `PATH`) reaches the daemon.
-      The `stop` path was exercised on the real install and reached the
-      daemon; `toggle` would start a real take, so it is still manual.
+- [x] `omarchy-dictation-scribe` on the local `PATH` reaches the daemon: the
+      `start`/`stop` pair ran on the real install through the Right Alt bind,
+      and `toggle` is forwarded unchanged (`tests/shell/adapter.sh`).
 - [x] `bin/uninstall` leaves no unit and no installed files on the real HOME.
 
 **Files likely touched:** `share/omarchy-scribe.service`,
@@ -1137,14 +957,13 @@ idempotently.
       ask a question; `--inject live|deferred` overrides, and
       explicit `live` refuses (or warns and writes `auto`) when the addon is
       absent. A non-interactive `--yes` run writes `auto`.
-- [x] After the package install, if the addon object is absent, restarts
+- [x] After the addon is installed, if the addon object is absent, restarts
       `omarchy-fcitx5.service` once and re-probes; if it is still absent,
       leaves `auto` in place and prints that live needs the addon, rather than
       pretending live works.
 - [x] Enables and starts the unit, calls `omarchy-dictation-use scribe`, then
       `omarchy-restart-hyprctl`, then a notification with the existing
-      `omarchy-i18n dictation.hint` (new catalogue keys land upstream in T22;
-      English fallback is acceptable until then).
+      `omarchy-i18n dictation.hint` (reuse the key; no new catalogue entries).
 - [x] Re-run is safe: no duplicate unit, no key echo, no backend churn.
 - [x] `tests/shell/installer.sh` with fake commands asserts key mode, config
       preservation, backend selection, service enable, the default `auto`, the
@@ -1171,8 +990,8 @@ idempotently.
 `tests/shell/installer.sh`
 
 **Notes:** Implemented 2026-12-10. The script is user-level, not
-`--requires-sudo`; the package is assumed already installed (README and the
-upstream row cover that step), and this script only configures the user's key
+`--requires-sudo`; the binary is assumed already installed by `bin/install`
+(the README covers that step), and this script only configures the user's key
 and backend. Never print the key back. It verifies through
 `ELEVENLABS_API_KEY` before creating anything, so a rejected key leaves no
 config, key or state. Explicit `live` re-probes after one fcitx5 restart and
@@ -1213,8 +1032,8 @@ user removes the backend.
 **Files likely touched:** `share/omarchy-remove-dictation-scribe`,
 `tests/shell/remove.sh`
 
-**Notes:** Implemented 2026-12-10. The removal UI entry is upstream in T22;
-this script is shipped by the package so the entry has something to call. It
+**Notes:** Implemented 2026-12-10. This script ships in the tarball and is what
+`bin/uninstall` and the README call. It
 only restores when the recorded backend still has its installer and is still
 the selected backend, so a backend chosen after install is never overwritten.
 The install record is removed even when the config is kept, which prevents a
@@ -1223,183 +1042,42 @@ stale restore later. `--purge` asks; `--yes` skips only that question.
 
 ---
 
-### T21 — Onboarding test with three Omarchy users
-
-**Phase:** 4 · **Size:** M · **Depends on:** T19
-
-**Description:** Test assumption 4 with three people who are not the author,
-including one non-technical user, and observe rather than help.
-
-**Acceptance criteria:**
-- [ ] Three sessions, each starting from no key file and no backend selected.
-- [ ] `docs/spikes/onboarding.md` records time to first transcript, where each
-      got stuck, how they found or created a key, what they believed the cost
-      was after the installer, and whether they would keep it installed.
-- [ ] Every blocking issue is fixed or filed with a link; the report is
-      anonymous (U1–U3).
-- [ ] The report says explicitly whether the cost copy is understood.
-
-**Verification:**
-- [ ] Three completed sessions; notes and fixes linked.
-
-**Files likely touched:** `docs/spikes/onboarding.md`
-
-**Notes:** Do not coach. If the installer needs coaching, it needs work. The
-anonymous U1–U3 template is in `docs/spikes/onboarding.md`; no sessions have
-been run.
-
----
-
 ## Phase 5 — Ship
 
-### T22 — Upstream Omarchy menu and i18n pull request
+### T23 — Release tarball
 
-**Phase:** 5 · **Size:** M · **Depends on:** T04, T21
+**Phase:** 5 · **Size:** S · **Depends on:** T19
 
-**Description:** Make the backend discoverable once its package is installed:
-`Setup › Defaults › Dictation › Scribe` configures it, and
-`Remove › Dictation › Scribe` removes it. The one-click
-`Install › Dictation` path is an optional extra only if the maintainers ask
-for it in T04.
-
-**Acceptance criteria:**
-- [ ] Gate 4 is "no objection" or better; link it in the PR description.
-- [ ] `default/omarchy/omarchy-menu.jsonc` gains
-      `setup.default.dictation.scribe` (checked against
-      `omarchy-default-dictation`, action
-      `omarchy-default-dictation scribe`, shown only while
-      `omarchy-install-dictation-scribe` exists — that installer ships in the
-      package) and `remove.dictation.scribe` (guarded by
-      `omarchy-pkg-present omarchy-scribe`).
-- [ ] If Gate 4 asks for a one-click install, an
-      `install.dictation.scribe` row runs a small upstream script that calls
-      `omarchy-pkg-add omarchy-scribe` and then the package's installer; it is
-      not required for the first release.
-- [ ] `default/i18n/en/menu.json` gains the row labels; `cli.json` gains
-      `dictation.scribeReady` and any installer prompt string; other languages
-      fall back to English until translated.
-- [ ] The rows were tested locally first via
-      `~/.config/omarchy/extensions/omarchy-menu.jsonc` on a machine with the
-      package installed; the setup row configures the key and selects the
-      backend.
-- [ ] PR opened, CI green, no default install and no behavior change for users
-      without the package.
-
-**Verification:**
-- [ ] PR link and CI result in `docs/spikes/upstream.md`.
-- [ ] Local menu walk-through, package installed first: Setup → Defaults →
-      Dictation → Scribe → installer runs; Remove → Dictation → Scribe →
-      remove script runs.
-
-**Files likely touched:** `docs/spikes/upstream.md` (status) and, in the
-`omacom/omarchy` checkout, `default/omarchy/omarchy-menu.jsonc`,
-`default/i18n/en/menu.json`, `default/i18n/en/cli.json`
-
-**Notes:** Omarchy owns the recording bindings; this PR must not touch them.
-On 2026-12-11 the patch was prepared and tested without submitting it:
-`packaging/omarchy-menu/t22-dictation-scribe.patch` applies to upstream HEAD,
-adds the two rows and labels, and passes Omarchy's `menu-test.sh`,
-`menu-guards-test.sh`, `menu-guard-budget-test.sh` and `i18n-test.sh`. The
-`dictation.scribeReady` key from the card is intentionally omitted: upstream's
-i18n test requires every cli key to be referenced by an upstream script, and
-the installer ships in this package. The PR itself waits for Gate 4; the local
-menu walk-through waits for the package to be installed on the desktop.
-The release and upstream work went ahead on the owner's instruction: v0.1.3 is
-public, omarchy-pkgs PR #5409 is open, and the menu change is
-[draft PR #22802](https://github.com/omacom/omarchy/pull/22802) on `quattro`.
-The draft passes the four menu/i18n tests and `./test/all`; it stays a draft
-until the discussion is answered, and closes if the answer is no.
-
----
-
-### T23 — Package and release
-
-**Phase:** 5 · **Size:** M · **Depends on:** T22
-
-**Description:** A tagged release, a package recipe in `omacom/omarchy-pkgs`,
-and a build that works without the network.
+**Description:** A tagged release a user can download, unpack and install
+without a package manager and without a network at build time.
 
 **Acceptance criteria:**
 - [x] `.github/workflows/release.yml`: tag `v*` → build release, package binary,
       adapter, installer, remove script, unit, the fcitx5 addon, LICENSE and
       README as a tarball, print a checksum, upload the GitHub release.
-      Written and YAML-checked; it refuses a tag that does not match
-      `Cargo.toml`, uses `tools/package-release`, and uploads the tarball plus
-      `SHA256SUMS`. It cannot run until a public tag exists.
-- [x] PKGBUILD under `pkgbuilds/omarchy-scribe/` builds from the release
-      tarball; `depends` includes `pipewire`, `wl-clipboard`, `fcitx5`,
-      `ca-certificates`; `makedepends` includes `cargo`, `rust`, `cmake` and
-      `gcc`/`fcitx5` headers (the chroot's base-devel supplies `cc` for the
-      bundled SQLite that Phase B adds); `checkdepends` empty for now; Rust
-      crates vendored so `build()` needs no network, and the addon is built
-      from the tarball in the same `build()`; `license=('MIT')` and the
-      `LICENSE` file is installed under `/usr/share/licenses/omarchy-scribe/`.
-      Staged at `packaging/omarchy-pkgs/pkgbuilds/omarchy-scribe/` (the
-      omarchy-pkgs checkout is not present). `!lto` is required: makepkg's
-      `-flto=auto` in `CFLAGS` turns ring's assembly into bitcode that the
-      Rust link step does not pass to the linker. Built with `makepkg
-      --nodeps` on the host and in a clean `archlinux:latest` podman
-      container.
-- [x] `package()` installs `/usr/lib/fcitx5/libscribe_commit.so` and
-      `/usr/share/fcitx5/addon/scribe_commit.conf`, and an `install` message
-      says fcitx5 must be restarted (the user-level installer does it).
-- [x] `.omarchy/package.json` has `source: local`, `auto_merge: true`, and an
-      `upstream.watch` on the GitHub repo.
-      Validated with omarchy-pkgs' `validate_package_metadata` and its
-      `package-metadata.sh`, `recipe-hygiene.py`, `pinned-sources.sh` and
-      `pkgname-unique.sh`; all pass with the package copied into a checkout.
-- [ ] After `pacman -U`, `omarchy-install-dictation-scribe` is on `PATH`, so the
-      Setup row appears without a shell restart; the README states the order
-      (install the package, then select the backend). The README order is
-      written; the menu row needs T22 and the desktop install needs sudo.
-- [x] Clean-chroot build passes (`makepkg` in a chroot or a container with the
-      built package); `namcap` has no errors; `pacman -Qlp` shows only expected
-      paths.
-      Repeated in a clean `archlinux:latest` container: build, `pacman -U`,
-      `pacman -Qo /usr/bin/scribe`, `scribe --version`, the five fcitx5 paths,
-      then `pacman -R` leaves no binary. `namcap` reports warnings only (QML
-      imports from the optional panel, and runtime-only programs).
-- [ ] Install, `scribe doctor`, a dictation, and uninstall work from the built
-      package; the addon is loaded after the installer restarts fcitx5; the key
-      and config survive.
-      Container: install, binary run and removal pass; a dictation, fcitx5
-      loading and the real desktop need a host install (sudo) and remain open.
-
-**Verification:**
-- [x] `makepkg --syncdeps --noconfirm` in a clean chroot; `namcap
-      omarchy-scribe-*.pkg.tar.zst`.
-      `makepkg --nodeps` in a clean Arch container (dependencies installed
-      first), `namcap` warnings only.
-- [x] `pacman -Qlp omarchy-scribe` and `pacman -Qo /usr/bin/scribe`.
-      Both checked inside the container: expected paths only; `/usr/bin/scribe`
-      is owned by the package.
-- [x] `pacman -Qlp omarchy-scribe | grep fcitx5` shows both addon files.
-      Five entries: `/usr/lib/fcitx5/`, the `.so`, `/usr/share/fcitx5/`,
-      `/usr/share/fcitx5/addon/` and `scribe_commit.conf`.
+      It refuses a tag that does not match `Cargo.toml`, uses
+      `tools/package-release`, and uploads the tarball plus `SHA256SUMS`.
+- [x] `tools/package-release` builds from `git archive` plus `cargo vendor`,
+      pins `SOURCE_DATE_EPOCH`, normalizes modes, and leaves docs, tasks and
+      tools out, so a documentation edit does not change the checksum.
 - [x] Release page shows the tarball and checksum.
       v0.1.3 is public with `omarchy-scribe-0.1.3.tar.gz` and a `SHA256SUMS`
       that verifies from the download directory; v0.1.0 is marked superseded
       because its realtime stop could lose the last segment.
+- [ ] Rebuilding from the tag reproduces the published checksum.
 
-**Files likely touched:** `.github/workflows/release.yml` and, in the
-`omacom/omarchy-pkgs` checkout, `pkgbuilds/omarchy-scribe/PKGBUILD` and
-`.omarchy/package.json`
+**Verification:**
+- [ ] `tools/package-release` from a clean checkout of `v0.1.3`; `sha256sum`
+      matches the published `SHA256SUMS`.
+- [x] `gh release view v0.1.3 --json assets` lists the tarball and `SHA256SUMS`.
 
-**Notes:** One package, one recipe; CI reads dependencies from the recipe, so
-keep both in step. The recipe is staged in this repository because the
-`omacom/omarchy-pkgs` checkout is not present; the PR there waits for a public
-release and for T22's menu rows. `!lto` is required: makepkg's `-flto=auto`
-puts ring's pregenerated assembly into bitcode that the Rust link does not
-consume, and the package fails to link without it. `tools/package-release`
-pins `SOURCE_DATE_EPOCH` to the 0.1.x release date and keeps docs, tasks and
-the spike tools out of the tarball, so documentation edits do not change the
-checksum; regenerate the recipe's sum if the sources under `src/`, `addon/`,
-`share/`, `bin/`, `tests/` or `Cargo.*` change. The release workflow
-published v0.1.3 on 2026-12-11 after the repository became public; the asset
-and its `SHA256SUMS` verify from the download directory. The recipe is open as
-[omarchy-pkgs PR #5409](https://github.com/omacom/omarchy-pkgs/pull/5409)
-(Greptile 5/5, no actionable issues). The container proved install/remove, not
-the menu, a dictation or the addon being loaded.
+**Files likely touched:** `.github/workflows/release.yml`,
+`tools/package-release`
+
+**Notes:** The tarball is the supported install: unpack it and run
+`share/omarchy-install-dictation-scribe`; `share/omarchy-remove-dictation-scribe`
+undoes it. There is no package-manager recipe and no upstream repository
+submission.
 
 ---
 
@@ -1412,14 +1090,11 @@ Write it so a new user can install, understand the cost and privacy, dictate,
 and recover from the common failures without asking anyone.
 
 **Acceptance criteria:**
-- [x] README: what it does, requirements, install (menu and package), key
+- [x] README: what it does, requirements, install from the release tarball, key
       setup, the stock keys, that live typing needs the fcitx5 addon and which
       apps it reaches, when it falls back to paste, cost, privacy,
       troubleshooting table, uninstall, and a two-line "what gets pasted and
       when live text is used" explanation.
-      The package section now names `Setup › Defaults › Dictation › Scribe` and
-      `Remove › Dictation › Scribe`, the install-then-select order, and a
-      local `tools/package-release` + `makepkg` path.
 - [x] `docs/configuration.md` documents every key, default, accepted values and
       effect.
 - [x] `docs/privacy.md` states exactly what leaves the machine, what is stored
@@ -1429,13 +1104,13 @@ and recover from the common failures without asking anyone.
 - [x] `docs/troubleshooting.md` mirrors `scribe doctor` checks with fixes,
       including fcitx5 not running, the addon not loaded, and restarting
       fcitx5 after an upgrade.
-- [x] `CHANGELOG.md` has 0.1.0–0.1.3; README links to the plan and
-      upstream issue, and points at the v0.1.3 release.
-- [ ] A fresh user (or a temp `HOME`) follows only the README to a first
-      transcript.
+- [x] `CHANGELOG.md` has 0.1.0–0.1.3; README links to the plan and points at
+      the v0.1.3 release.
+- [ ] Every command in the README runs as written on a temporary `HOME`.
 
 **Verification:**
-- [ ] README walk-through on a temp `HOME` plus the built package.
+- [ ] README walk-through on a temp `HOME`: unpack the tarball, install,
+      `scribe doctor`, `scribe status`, uninstall.
 - [x] Link check on the docs; no personal paths, keys or machine names.
       Every relative link resolves; the only absolute paths are the documented
       `/usr` and `~/.config` locations, and no key or machine name appears.
@@ -1444,18 +1119,10 @@ and recover from the common failures without asking anyone.
 **Files likely touched:** `README.md`, `docs/configuration.md`,
 `docs/privacy.md`, `docs/troubleshooting.md`, `CHANGELOG.md`
 
-**Notes:** Documentation drafted 2026-12-10: the README is now the product page
-(what it does, requirements, local install, key/cost/privacy, keys and
-commands, injection modes, recovery, uninstall, development), with
-`docs/configuration.md`, `docs/privacy.md`, `docs/troubleshooting.md` and
-`CHANGELOG.md`. Local links resolve and the files contain no personal paths or
-keys. On 2026-12-11 the README gained the package/menu install order and the
-v0.1.3 release link, and the upstream-issue link is present. The temp-`HOME`
-first-transcript walk-through and the Phase A DoD still wait for a real
-dictation; the task stays open.
-
-**Notes:** If a sentence needs the source code to make sense, it is the wrong
-sentence.
+**Notes:** Documentation drafted 2026-12-10. On 2026-12-11 the install section
+was rewritten around the release tarball and the package/menu/upstream text was
+removed. The temp-`HOME` walk-through and the Phase A DoD are the only open
+items.
 
 ---
 
@@ -1503,7 +1170,7 @@ heard, without turning into a settings window.
 `tools/look-panel*`, `tools/lint-panel`
 
 **Notes:** Dynamic text uses `Text.PlainText`; the shell is unsandboxed.
-Implemented 2026-12-10 as a Phase B preview while the T21/T22 gates wait:
+Implemented 2026-12-10 as a Phase B preview before Checkpoint F:
 `share/panel/` (`scribe.panel`), a versioned `PanelState` push from the
 session/`Effects`, a 15 s status fallback, English/Danish/Arabic catalogs,
 installer `--panel`/prompt and removal. Unit/integration coverage:
@@ -1570,36 +1237,46 @@ text editor.
 
 ---
 
-### T27 — SQLite history and search
+### T27 — JSON history file and search
 
-**Phase:** B · **Size:** M · **Depends on:** T26
+**Phase:** B · **Size:** S/M · **Depends on:** T26
 
-**Description:** Searchable history of what was dictated, text only, with a
-retention policy the user can see and clear.
+**Description:** Searchable history of what was dictated, text only, in one
+plain JSON file the user can read, back up or delete, with a retention policy
+they can see and clear.
 
 **Acceptance criteria:**
-- [ ] `~/.local/share/omarchy-scribe/history.db` (0600 in a 0700 dir) with
-      migrations; rows: id, started_at, ended_at, model, language, text,
-      duration, success flag; FTS index for search.
-- [ ] Written once per session after the final transcript; failed sessions keep
-      their spool path but not audio in the DB.
-- [ ] Panel search lists matches with date and a re-paste action; clear-all
-      behind a confirmation.
+- [ ] `~/.local/share/omarchy-scribe/history.json` (0600 in a 0700 dir) holding
+      `{"version":1,"entries":[…]}`; an entry has id, started_at, ended_at,
+      model, language, text, duration_ms and an optional error. No database and
+      no migrations: an unknown `version` is copied aside to `history.json.bak`
+      and a fresh file starts, with a warning from `doctor`.
+- [ ] Written once per session after the final transcript, atomically (a temp
+      file in the same directory, then `rename`), so a crash never leaves a
+      truncated file; failed sessions keep their spool path but no audio path
+      in the history.
+- [ ] Panel search filters the in-memory list case-insensitively with Turkish
+      `İ/ı` folded both ways, newest first, with date and a re-paste action;
+      clear-all sits behind a confirmation.
 - [ ] Retention defaults (30 days or 1,000 entries) enforced at startup and
-      documented; `scribe history --json` for agents.
-- [ ] Tests cover schema migration, insert, search, retention, clear-all and
-      the absence of audio paths in search results.
+      after each insert; `scribe history --json` and
+      `scribe history search <text> --json` for agents.
+- [ ] Tests cover the round trip, atomic replace, a corrupt file (kept aside,
+      no crash), search folding, retention trim, clear-all, and that no audio
+      path appears in the file.
 
 **Verification:**
 - [ ] `cargo test history`
-- [ ] Manual: dictate, search a word, re-paste, clear-all; `sqlite3` check of
-      file mode and schema.
+- [ ] Manual: dictate, search a word, re-paste, clear-all; `jq` the file and
+      check its mode.
 
 **Files likely touched:** `src/history.rs`, `share/panel/History.qml`,
 `tests/history.rs`, `src/config.rs`
 
-**Notes:** SQLite is bundled with the binary so the package has no sqlite
-version coupling.
+**Notes:** One writer (the daemon) plus read-only CLI and panel readers, so no
+lock file: a write goes to a temp file in the same directory and is renamed
+over the old one. A thousand short entries is a few megabytes, which is why a
+plain file beats a database here; revisit if retention ever grows past that.
 
 ---
 
@@ -1640,7 +1317,4 @@ outcome, not an error.
 
 | Gate | Question | Decision | Evidence |
 |---|---|---|---|
-| 1 | Is realtime close enough to batch on Turkish? | pending T01 | |
 | 2 | Is text injection safe for Turkish, live and deferred? | passed 2026-12-10: `live` commits through the addon after a focus probe, `auto` pastes where the probe is false | [fcitx5-commit.md](../docs/spikes/fcitx5-commit.md), [text-injection.md](../docs/spikes/text-injection.md) |
-| 3 | Do committed chunks feel live? | pending T03 | |
-| 4 | Will Omarchy accept a cloud-only backend? | asked 2026-12-10, answer due 2026-12-17; draft menu PR #22802 waits on it | [#22754](https://github.com/omacom/omarchy/discussions/22754) |

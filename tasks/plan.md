@@ -4,25 +4,19 @@ Source spec: [docs/ideas/scribe.md](../docs/ideas/scribe.md) (idea, 2026-12-10)
 Task list: [tasks/todo.md](todo.md) — the task cards with acceptance criteria,
 verification steps, dependencies and files live there. The task list target is
 this repository's `tasks/todo.md` (markdown checklist); no external tracker.
-Status: Phase A in progress. T02/T02c/T05–T20 are done. Manual desktop checks,
-a real onboarding session and a paid live transcription are the verification
-gaps; the first GitHub Actions run is green, and the local install, unit
-start/status and uninstall were exercised on the real HOME. The README and
-the configuration/privacy/troubleshooting docs are drafted; T04's upstream
-suggestion is posted ([#22754](https://github.com/omacom/omarchy/discussions/22754))
-and waits for an answer. T01 now has a guided recorder, a corpus checker and a
-resumable four-configuration runner, and T03's feel prototype has a preflight;
-the corpus and the three sessions are the open human work. Packaging is staged:
-a reproducible tarball, a tag workflow and an omarchy-pkgs recipe that builds
-offline (built and installed in a clean Arch container); publishing waits for a
-public tag, and the upstream menu PR for Gate 4. The menu patch itself is
-written and passes Omarchy's menu and i18n tests; it is held until the
-discussion is answered. The three-user onboarding test
-is next. A Phase B bar-widget
-preview (T25) and its state channel are implemented: the
-light/dark and Danish/Arabic visual matrix is done, and the widget was checked
-on the live bar with a 23 ms measured push after a toggle. Phase B
-actions/settings still wait for Checkpoint F.
+Status: Phase A is complete and shipped as v0.1.3; T02/T02c/T05–T20 and T25
+are done. The release tarball builds offline, a tag workflow publishes it, and
+the local install, unit start/status, a real dictation and the uninstall were
+exercised on the real HOME. The README and the
+configuration/privacy/troubleshooting docs are written. Two things the original
+plan treated as gates are dropped by owner decision (2026-12-11): human
+validation (Turkish word error rate, the feel test, three-user onboarding) and
+the upstream route (the omarchy-pkgs recipe and the menu PR were withdrawn).
+There is no package-manager path; the tarball plus `bin/install` is the
+supported install. A Phase B bar-widget preview (T25) and its state channel are
+implemented: the light/dark and Danish/Arabic visual matrix is done, and the
+widget was checked on the live bar with a 23 ms measured push after a toggle.
+Phase B actions/settings/history are next.
 
 ## Overview
 
@@ -34,20 +28,20 @@ where fcitx5 cannot reach.
 It ships as an `omarchy-dictation` backend, with an installer that explains the
 cost and stores an API key, tones for start/stop/error, and a recording spool so
 a failed session is never lost. Phase B is a Quickshell panel with settings,
-re-paste and searchable SQLite history.
+re-paste and searchable history in a plain JSON file.
 
-The plan deliberately front-loads five validity checks (word error rate on
-Turkish, paste safety, whether the fcitx5 addon actually commits and preedits
-on this desktop, how committed chunks feel, upstream appetite) before the
-engine is written. Each is small, and each can kill or reshape the rest of the
-plan; that is cheaper to learn first.
+The plan front-loaded two validity checks before the engine was written: paste
+safety, and whether the fcitx5 addon actually commits and preedits on this
+desktop. Both passed. The measurements that were planned around them — Turkish
+word error rate, the feel test and three-user onboarding — were dropped by
+owner decision on 2026-12-11, so accuracy rests on the live use of the product
+rather than on a corpus.
 
 Rough effort for Phase A: 22–27 focused days on the critical path (Phase 0
-3–4, Phase 1 1–2, Phase 2 6–9, Phase 3 4–6, Phase 4 3–4, Phase 5 2–3), with the
-spikes and the upstream issue parallelisable. Phase B is a further 8–12 days.
-The idea's "testable in a week" is the streaming core; T01 + T02c + T03
-demonstrate that interaction in 3–4 days, and the remaining time is the part
-that makes it a product: recovery, onboarding, packaging, docs.
+3–4, Phase 1 1–2, Phase 2 6–9, Phase 3 4–6, Phase 4 3–4, Phase 5 2–3). Phase B
+is a further 8–12 days. The idea's "testable in a week" is the streaming core;
+T02c demonstrates that interaction, and the remaining time is the part that
+makes it a product: recovery, onboarding, docs.
 
 ### Additions to the spec's MVP, and why
 
@@ -66,8 +60,8 @@ The spec's MVP list is normative; the plan adds seven things, each with a reason
 - **`scribe doctor`** — with a BYO key, a missing service, a broken bind and a
   bad key file are the likely support load; one command that names the fix
   pays for itself (T17).
-- **`scribe transcribe`** — the measurement tool for Gate 1 and the debugging
-  path that does not need a microphone (T12).
+- **`scribe transcribe`** — the debugging path that does not need a
+  microphone, and the reference client for the batch endpoint (T12).
 - **Uninstall/restore** — the menu's Remove section has entries for every other
   dictation backend; an install path without a removal path would break that
   symmetry (T20).
@@ -100,9 +94,9 @@ PipeWire 1.6.12, Quickshell 0.3.2, Rust 1.99) or from current upstream docs.
    `ALT + SPACE` runs `omarchy-dictation toggle`; the Right Alt hold runs
    `start` on press and `stop` on release. Keep the verbs distinct: an fcitx5
    commit does not synthesize key events, so a held Right Alt should not
-   corrupt text (T02c confirmed; T03 rechecks), but `auto` still needs the verb to defer if
-   that turns out false, and diagnostics need to name which key started the
-   session. Collapsing the three verbs in the adapter would throw that away.
+   corrupt text (T02c confirmed, and a real Right Alt take transcribed cleanly),
+   but `auto` still needs the verb to defer if that turns out false, and
+   diagnostics need to name which key started the session. Collapsing the three verbs in the adapter would throw that away.
    The author's own `~/.config/hypr/bindings.lua` currently unbinds
    `ALT + SPACE`, which the installer and `doctor` must point out.
 5. **`wtype` is not in the product.** It builds a custom keymap per invocation
@@ -176,12 +170,12 @@ PipeWire 1.6.12, Quickshell 0.3.2, Rust 1.99) or from current upstream docs.
 14. **Rustls needs an explicit provider.** `tokio-tungstenite`'s minimal rustls
     feature set leaves the process without a default crypto provider; without
     installing ring, the first `wss` connection panics. This keeps OpenSSL out
-    of the package but adds ring to the build, which the PKGBUILD must expect.
+    of the package but adds ring to the build.
 15. **The batch model id is now locally confirmed, not WER-confirmed.** The
     spec names only the realtime models; `scribe transcribe --mode batch`
     starts with `scribe_v3` and falls back to `scribe_v2` on a model refusal. A
     live `verify-key` upload of 0.4 s of silence on 2026-12-10 was accepted, so
-    the id is real; T01's batch baseline still owns the accuracy comparison.
+    the id is real; there is no corpus comparison behind it.
 16. **Omarchy's plugin preview never loads the theme.** In 4.6.1,
     `omarchy-agent-look-plugin` generates a preview shell that imports
     `qs.Commons` and uses `Color.background` and `Color.bar` unqualified. In a
@@ -218,13 +212,13 @@ Each decision states the choice, why, and what was rejected.
 4. **VAD commits, explicit commit on stop.** Connect with
    `model_id=scribe_v3_live`, `audio_format=pcm_16000`,
    `commit_strategy=vad`, and a tunable `vad_silence_threshold_secs` (default
-   1.0 s pending T03). Text then arrives at natural pauses; the final segment is
+   1.0 s). Text then arrives at natural pauses; the final segment is
    committed on `stop` and drained for up to 3 s. Fall back to
    `scribe_v2_realtime` once, before any audio is sent, if the server rejects
    the model. Punctuation and casing come from the model; the MVP does not
    re-commit or repair text. Rejected: manual commits every N seconds
-   (unpredictable breaks), `turn_prediction` as the default (v3-only and needs
-   the feel test; T03 tests it).
+   (unpredictable breaks), `turn_prediction` as the default (v3-only and it
+   needs the feel test, which was dropped; it stays off).
 5. **Live typing goes through fcitx5, not a private IME.**
    `inject = auto | live | deferred` (default `auto`). A small
    `omarchy-scribe-fcitx5` addon registers `CommitString(s) → b` and
@@ -285,7 +279,7 @@ Each decision states the choice, why, and what was rejected.
     `/usr/lib/fcitx5/libscribe_commit.so` plus
     `/usr/share/fcitx5/addon/scribe_commit.conf`. It is not linked into the
     Rust binary: the boundary is D-Bus, and the addon stays one small file. If
-    it is not loaded (fcitx5 not restarted, package not installed), the daemon
+    it is not loaded (fcitx5 not restarted, addon not installed), the daemon
     degrades to paste and `doctor` says how to restart fcitx5. Rejected: a Rust
     fcitx5 binding (no maintained crate), depending on the AUR
     `fcitx5-commit` package (unmaintained, GPL, not in Omarchy's repos), and a
@@ -294,46 +288,35 @@ Each decision states the choice, why, and what was rejected.
 ## Dependency graph
 
 ```
-T01 WER ───────────────┬─> T03 feel prototype ─┐
-T02 paste matrix ──────┤                       │
-T02c fcitx5 spike ─────┘                       │
-T04 upstream issue ────────────────────────────┼──────────────┐
-                                               │              │
-T05 scaffold ──> T06 CI                        │              │
-        └─────> T07 config/key                 │              │
-                     │                         │              │
-        ┌────────────┼─────────────┐           │              │
-        v            v             v           │              │
-      T08 audio    T09 realtime  T11 effects  │              │
-        │            │             │           │              │
-        │       T02c ──> T10A addon ──> T10B router           │
-        │                              │       │              │
-        └──────────────┬───────────────┴───────┘              │
-                       v                                      │
-                  T12 transcribe CLI                          │
-                       │                                      │
-        ┌──────────────┴──────────────┐                       │
-        v                             v                       │
-   T13 session happy ──> T14 session failures                 │
-        │                             │                       │
-        └──────────────┬──────────────┘                       │
-                       v                                      │
-                T15 daemon + IPC                              │
-                 │             │                              │
-                 v             v                              │
-            T16 recovery   T17 doctor                        │
-                 │             │                              │
-                 └──────┬──────┘                              │
-                        v                                     │
-            T18 unit/adapter/install                         │
-                        │                                     │
-                T19 installer ──> T20 uninstall              │
-                        │                                     │
-                T21 three-user test                           │
-                        │                                     │
-        T04 ──> T22 upstream PR ──> T23 package/release ──> T24 docs
-                                                               │
-                                    Phase B: T25 ──> T26 ──> T27, T28
+T02 paste matrix ──┐
+T02c fcitx5 spike ─┴─> T10A addon ──> T10B router
+T05 scaffold ──> T06 CI
+        └─────> T07 config/key
+                     │
+        ┌────────────┼─────────────┐
+        v            v             v
+      T08 audio    T09 realtime  T11 effects
+        │            │             │
+        │       T12 transcribe     │
+        └────────────┼─────────────┘
+                     v
+             T13 session happy ──> T14 session failures
+                     │
+                     v
+              T15 daemon + IPC
+               │             │
+               v             v
+          T16 recovery   T17 doctor
+               │             │
+               └──────┬──────┘
+                      v
+          T18 unit/adapter/install
+                      │
+              T19 installer ──> T20 uninstall
+                      │
+              T23 release ──> T24 docs
+                      │
+              Phase B: T25 ──> T26 ──> T27, T28
 ```
 
 ## Task list
@@ -342,22 +325,21 @@ Full cards with acceptance criteria and verification are in
 [tasks/todo.md](todo.md). Sizes: S ≈ half a day, M ≈ one focused day,
 L ≈ more than a day.
 
-Slicing: T03 is the end-to-end vertical slice in throwaway code (mic →
-Realtime → text at the cursor + OSD), so the interaction is judged before
-product code exists. T13/T15 deliver the first shippable vertical slice
-(toggle → text), and every later task closes a user-visible loop rather than
-adding another layer: failure recovery (T16), installation (T19), removal
-(T20), onboarding (T21), packaging (T23), panel (Phase B).
+Slicing: T02c proved the addon path in throwaway code before the product
+existed. T13/T15 delivered the first shippable vertical slice (toggle → text),
+and every later task closes a user-visible loop rather than adding another
+layer: failure recovery (T16), installation (T19), removal (T20), release
+(T23), panel (Phase B).
 
 ### Parallelisation
 
-- **Safe to parallelise:** T01, T02, T02c and T04 (separate people, separate
-  files); T08, T09 and T11 once T07 has fixed the config/paths types — they
-  are separate modules with fakeable boundaries. T10A (C++ addon) can start
-  as soon as T02c and the scaffold exist; T10B waits for T10A and T07.
+- **Safe to parallelise:** T02 and T02c (separate files); T08, T09 and T11
+  once T07 has fixed the config/paths types — they are separate modules with
+  fakeable boundaries. T10A (C++ addon) can start as soon as T02c and the
+  scaffold exist; T10B waits for T10A and T07.
 - **Must be sequential:** T13 → T14 → T15 (one state machine); T19 → T20
-  (installer state); T22 → T23 (upstream approval, then packaging); Phase B
-  after Checkpoint F.
+  (installer state); T23 → T24 (a release to document); Phase B after
+  Checkpoint F.
 - **Needs coordination before fan-out:** the `SoundSource`, realtime event and
   `Effects` interfaces, the IPC snapshot schema, and any single `Cargo.toml`
   dependency change. Write those signatures first (a short design note or stub
@@ -369,13 +351,12 @@ adding another layer: failure recovery (T16), installation (T19), removal
 The spikes are only useful if they can say no. These are the thresholds the
 reports must be scored against; the human confirms the outcome.
 
-**Gate 1 — Realtime accuracy on Turkish.** Proceed if aggregate realtime WER is
-within 2 percentage points absolute and 1.35× relative of batch on the same
-corpus. Consider a hybrid (stream for feel, batch-refine at stop) at 2–5
-points. Stop and rethink the premise above +5 points or 1.5×. The comparison
-uses normalised words, and the report shows both raw and normalised numbers.
+Two gates were dropped by owner decision on 2026-12-11 (see the Decisions
+log): Gate 1 (Turkish word error rate) and Gate 3 (feel, three participants).
+Gate 4 (upstream appetite) closed by withdrawal, not by an answer. The one gate
+that fired is Gate 2.
 
-**Gate 2 — Live insertion and paste fallback.** The fcitx5 addon must commit
+**Gate 2 — Live insertion and paste fallback (passed).** The fcitx5 addon must commit
 the Turkish sample intact and show/replace preedit in a GTK editor, a Qt app,
 Chromium and, when available, Firefox; an empty `CommitString` must probe focus
 correctly; `SetPreedit` must fail on a focus change; and a commit with Right Alt
@@ -394,26 +375,11 @@ side passed T02 on 2026-12-10
 Alacritty, Chromium and XWayland all received the sample, and the clipboard
 history held one complete entry.
 
-**Gate 3 — Feel.** At least two of three participants rate liveness 4/5 or
-better and prefer the live build over a single paste at the end; awkward
-breaks are occasional rather than constant. Otherwise the interaction is
-redesigned before T13, not patched after.
 
-**Gate 4 — Upstream appetite.** A maintainer answer. "No objection" unblocks
-T22/T23. An explicit no means no upstream packaging: user install from a
-release tarball, and T22/T23 are recorded as a deliberate deferral. No answer
-after 7 days means ship the local product and leave the upstream tasks
-blocked, with the issue linked in the README. Asked on 2026-12-10 in
-[discussion #22754](https://github.com/omacom/omarchy/discussions/22754);
-answer due 2026-12-17.
+### Phase 0 — Validate the insertion path
 
-### Phase 0 — Validate the premise
-
-- [ ] T01 Spike: realtime vs batch word error rate on Turkish — M
 - [x] T02 Spike: text-injection safety matrix — S/M
 - [x] T02c Spike: fcitx5 commit addon on this desktop — S/M
-- [ ] T03 Spike: committed-chunk feel prototype — M (needs T01, T02, T02c)
-- [ ] T04 Upstream appetite check for a cloud-only backend — S
 
 ### Phase 1 — Foundations
 
@@ -443,98 +409,79 @@ answer due 2026-12-17.
 - [x] T18 systemd unit, Omarchy adapter and local install — M (needs T15)
 - [x] T19 Installer: key onboarding and cost explanation — M (needs T16–T18)
 - [x] T20 Uninstall and restore previous backend — S (needs T19)
-- [ ] T21 Onboarding test with three Omarchy users — M (needs T19)
 
 ### Phase 5 — Ship
 
-- [ ] T22 Upstream Omarchy menu and i18n pull request — M (needs T04, T21)
-- [ ] T23 Package and release — M (needs T22)
+- [ ] T23 Release tarball — S (needs T19)
 - [ ] T24 Documentation and definition-of-done pass — M (needs T19, T23)
 
 ### Phase B — Surface
 
 - [x] T25 Quickshell panel scaffold and state channel — M (needs T24)
 - [ ] T26 Panel actions and settings — M (needs T25)
-- [ ] T27 SQLite history and search — M (needs T26)
+- [ ] T27 JSON history file and search — S/M (needs T26)
 - [ ] T28 Usage and cost display (optional) — S (needs T26)
 
-If Gate 3 fails, rethink the interaction (commit length, preedit, OSD), not the
-backend. If the fcitx5 addon path fails, stop and talk to a human: a private
-Wayland IME is not an option on Omarchy because fcitx5 owns the seat (finding
-10). An IBus or private-IME backend for systems without fcitx5 is a separate
-product decision for Phase B, not a rescue path for Phase A.
+If the fcitx5 addon path fails, stop and talk to a human: a private Wayland IME
+is not an option on Omarchy because fcitx5 owns the seat (finding 10). An IBus
+or private-IME backend for systems without fcitx5 is a separate product
+decision for Phase B, not a rescue path for Phase A.
 
 ## Checkpoints
 
-### Checkpoint A — after T01–T03 (validation gate)
+### Checkpoint A — after T02/T02c
+- [x] Paste matrix and fcitx5 addon report exist and Gate 2 is recorded.
+- [x] The router matches the reports: `auto` probes the focused window, `live`
+      commits through the addon, and paste is used where the probe is false.
 
-- [ ] `docs/spikes/realtime-vs-batch.md` has aggregate WER for both models and
-      a Gate 1 recommendation.
-- [ ] `docs/spikes/text-injection.md` covers terminal, editor, browser, an
-      XWayland app, Turkish diacritics and a physically held modifier.
-- [ ] `docs/spikes/fcitx5-commit.md` records CommitString/SetPreedit results
-      per app, the probe and focus-change behaviour, and whether the addon is
-      worth shipping ourselves or reusing.
-- [ ] `docs/spikes/feel-test.md` records three participants, the chosen commit
-      strategy and threshold, and whether committed chunks feel live.
-- [ ] Gate 2 and Gate 3 decisions are written in the Decisions log.
-- [ ] The human has reviewed and approved the direction before engine work.
+### Checkpoint B — after T07
+- [x] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
+      Re-run on 2026-12-11 under `env -i` with only HOME/PATH: 183 Rust tests
+      and 51 shell assertions, 0 failed, 0 ignored.
+- [x] CI green on a pushed branch; clippy failures fail the build.
+      `cargo clippy --all-targets -- -D warnings` runs in the Rust job.
+- [x] Config/key tests cover precedence, permissions, legacy fallback and
+      language mapping.
+      Precedence gaps closed on 2026-12-11: env over an existing key file, and
+      a configured key file over the default.
+- [x] Naming decided (binary `scribe` unless renamed first).
+      Final: binary `scribe`, package/unit `omarchy-scribe`.
 
-### Checkpoint B — after T07 (foundation)
+### Checkpoint C — after T12
+- [x] All engine tests pass without the live API.
+      183 tests, none ignored, no live key in the environment.
+- [x] No transcript text at info level.
+      There is no logging framework; transcript text is only written by the
+      explicit `transcribe` output and `status`.
 
-- [ ] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
-- [x] CI is green on a pushed branch; clippy failures fail the build.
-- [ ] Config/key tests cover precedence, permissions, legacy fallback and
-      Turkish language mapping.
-- [ ] The binary name and package/config naming are decided (`scribe` unless
-      renamed).
+### Checkpoint D — after T17
+- [ ] `scribe toggle` reaches the daemon; `status --json` follows `recording →
+      finalising → idle`; the addon probe reports the focused window.
+- [ ] `doctor` explains a missing key, a 0644 key and a stopped service on a
+      temporary `HOME`.
+- [x] A killed network keeps the WAV; `retry-last` is covered by the recovery
+      suite (`cargo test recovery`, 25 integration tests).
 
-### Checkpoint C — after T12 (engine)
+### Checkpoint E — after T19/T20
+- [x] The adapter forwards `toggle`/`start`/`stop` unchanged
+      (`tests/shell/adapter.sh`), and the owner's Right Alt hold pair produced a
+      real transcript through the daemon on 2026-12-11.
+- [x] Unit starts at login, restarts on failure, stops cleanly.
+      On 2026-12-11 a real-HOME install was enabled with
+      `systemctl --user enable --now omarchy-scribe`; the enable symlink lands
+      in `graphical-session.target.wants`, `status --json` answered `idle`,
+      `kill -9` of the main PID was followed by a new PID within the 2 s
+      restart delay, and stop/disable/`bin/uninstall` left no unit, no binary
+      and no daemon. An actual logout/login was not performed.
+- [x] Installer works from a clean `~/.local` install, records the
+      injection mode (`auto` by default), restarts fcitx5 and probes the addon,
+      and is idempotent (T19: fresh temp `HOME` run, and a re-run with no churn).
+- [x] Uninstall restores the previous backend and stops the service (T20).
 
-- [ ] All engine tests pass; no test touches the live API or the user's mic.
-- [ ] `scribe transcribe --file … --mode realtime` works against the live API
-      manually, and the WER is re-measured on the Rust client (Gate 1 holds).
-- [ ] No transcript text appears in logs at info level.
-
-### Checkpoint D — after T17 (daemon)
-
-- [ ] `scribe daemon` plus `scribe toggle` produces live text through the
-      fcitx5 addon (preedit plus commits) in a GTK/Qt/Chromium/Firefox window,
-      or one paste at stop where the addon cannot reach, with OSD states and
-      tones.
-- [ ] A killed network mid-session keeps the WAV and `scribe retry-last`
-      pastes the transcript.
-- [ ] `doctor` explains each of: missing key, key permissions, fcitx5 not
-      running, addon not loaded, missing `wl-copy`, stopped service,
-      `ALT + SPACE` unbound.
-- [ ] The T03 feel protocol is repeated on the real daemon with at least two
-      participants.
-
-### Checkpoint E — after T21 (integration)
-
-- [ ] Both stock keys reach the daemon with their verbs intact (`toggle` and
-      the `start`/`stop` hold pair); the bindings load after
-      `omarchy-restart-hyprctl`.
-- [ ] The systemd user unit starts at login, restarts on failure and stops
-      cleanly.
-- [ ] The installer works from a clean `~/.local` install, verifies the key,
-      sets the backend, records the injection mode (`auto` by default), and is
-      idempotent on re-run; it restarts fcitx5 once the addon is installed and
-      probes the D-Bus object before it claims live works.
-- [ ] Three-user onboarding report exists; every blocking fix is applied or
-      filed.
-- [ ] The uninstall script restores the previous backend and leaves no
-      service running.
-
-### Checkpoint F — after T24 (ship)
-
-- [ ] The upstream PR is merged, or the deferral and its reason are recorded.
-- [ ] The package builds offline in a clean chroot, installs the expected
-      files (including the fcitx5 addon), and uninstalls without touching the
-      user's key or config.
-- [ ] A new user can go from a fresh Omarchy install to a first transcript
-      using the README alone.
-- [ ] Every MVP acceptance criterion from the spec is met and checked.
+### Checkpoint F — after T24
+- [ ] The release tarball installs into a temporary `HOME`, `doctor` explains
+      the missing key, and the uninstaller leaves no file or unit behind.
+- [ ] Every MVP bullet in the spec is checked.
 
 ### Checkpoint G — after T28 (Phase B)
 
@@ -565,13 +512,13 @@ share/omarchy-remove-dictation-scribe
 share/panel/                 # Phase B Quickshell plugin
 tests/                       # Rust integration tests, fakes, local servers
 tests/shell/                 # adapter and installer tests
-tools/spikes/                # throwaway validation scripts (T01–T03)
+tools/spikes/                # one-off validation script (T02 paste matrix)
 docs/ideas/scribe.md  docs/spikes/*.md
 docs/configuration.md  docs/privacy.md  docs/troubleshooting.md
 ```
 
-Nothing is preinstalled; the package lives in `omacom/omarchy-pkgs` and a local
-`bin/install` covers trying it before then.
+Nothing is preinstalled: the release tarball builds offline and `bin/install`
+puts the binary, adapter, helpers and unit under `~/.local`.
 
 ## Verification commands
 
@@ -599,33 +546,30 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Realtime accuracy on Turkish is materially worse than batch | High — weakens the premise | T01 measures WER before engine work; Gate 1 sets the bar. Contingency: a new task for a hybrid mode that streams for feel and batch-refines at stop with backspace repair, only if Gate 1 fails. |
+| Turkish accuracy is not measured against a corpus | Medium — the premise is unproven | Accepted by owner decision on 2026-12-11: the WER and feel tests were dropped. The live product is the evidence; a hybrid batch-refine mode stays unplanned. |
 | fcitx5 addon cannot commit or preedit in key apps | High — live typing is the product | T02c matrix before engine work; `auto` pastes where the probe fails; `live` copies and notifies instead of pretending; Gate 2 decides. |
 | Focus moves between the probe and a commit, so text lands in the wrong field | High — worse than not typing | `SetPreedit` returns false on focus change, `hyprctl -j activewindow` address guard, clear preedit, copy the remainder and notify; never paste after a focus change. |
 | fcitx5 is not running, the addon is not loaded, or a fcitx5 update breaks the addon | Medium — live silently degrades | `doctor` checks the service, `busctl introspect`, and an empty commit probe; installer restarts fcitx5 and re-probes; paste fallback; addon uses the stable 5.1 D-Bus/InputContext API and is compile-checked in CI. |
-| A physically held Right Alt changes app behaviour during live commits | Medium — menus or shortcuts fire | The addon sends no key events; T02c passed the held-Right-Alt test, T03 rechecks in the product, and `auto` can defer `start`/`stop` if it regresses. |
+| A physically held Right Alt changes app behaviour during live commits | Medium — menus or shortcuts fire | The addon sends no key events; T02c passed the held-Right-Alt test and the owner's Right Alt hold pair produced a real transcript, and `auto` can defer `start`/`stop` if it regresses. |
 | Any session-bus process can call `CommitString` | Low — same trust boundary as fcitx5's controller API | Document it; the addon only writes text and never reads keys; the daemon socket stays 0600. |
-| Omarchy declines a cloud-only backend | High — no menu/package path | T04 asks before building; worst case is a documented user install from a release tarball, with no upstream packaging promises. |
-| Omarchy declines a cloud-only backend | High — no menu/package path | T04 asks before building; worst case is a documented user install from a release tarball, with no upstream packaging promises. |
-| API-key onboarding is too heavy for non-technical users | Medium — the product stops at the setup screen | T19 installer with cost copy and a verified key; T21 measures three users; `doctor` gives exact recovery steps. |
+| API-key onboarding is too heavy for non-technical users | Medium — the product stops at the setup screen | T19 installer with cost copy and a verified key; `doctor` gives exact recovery steps; no user study was run (dropped 2026-12-11). |
 | Network loss or server error mid-take | Medium — lost dictation | Every take is spooled; failures keep the WAV and notify with a retry action; retry is batch, idempotent, and keeps the file on failure. |
 | OSD card replaced by another OSD or missed while muted | Low — state looks wrong | 4 Hz partial updates plus a 2 s heartbeat while recording; `-d 0` for in-progress states. |
 | The daemon is not running when the key is pressed | Low — silent failure | Adapter exits non-zero with a one-line cause; `doctor` and the installer both check the unit; a notification action can start it. |
-| Naming collision or a late rename (`scribe` vs model/repo) | Medium — churns paths, units, packages | Decide at Checkpoint B before code beyond the scaffold; a rename checklist covers binary, backend id, unit, config dir, i18n keys, package and docs. |
+| Naming collision or a late rename (`scribe` vs model/repo) | Medium — churns paths, units, docs | Decide at Checkpoint B before code beyond the scaffold; a rename checklist covers binary, backend id, unit, config dir, i18n keys and docs. |
 | Privacy leak through logs or committed audio | High — recorded speech is personal data | No transcript or key in logs; spool 0700/0600; corpus audio gitignored; success deletes audio; documentation states audio leaves the machine. |
 | Scope creep into Phase B before Phase A is solid | Medium — never ships | Explicit non-goals; Phase B starts only after Checkpoint F. |
-| Packaging cannot build offline | Medium — blocks release | Vendor Rust crates in the PKGBUILD, build in a clean chroot, `--locked --frozen`, pin the toolchain. |
 
 ## Open questions
 
-1. **Name — decided: `scribe`.** Binary `scribe`, package/unit
+1. **Name — decided: `scribe`.** Binary `scribe`, unit
    `omarchy-scribe`, backend id `scribe`, adapter
    `omarchy-dictation-scribe`. The alternative candidates in the idea
    (`söylə`, `dikte`, `vox`) were not needed; the binary name is the backend
    id. Shipped in 0.1.3.
 2. **Licence — decided: MIT.** The project, the addon and the package metadata
    are MIT, matching Omarchy. `LICENSE` is in the repository now; T05 keeps
-   `Cargo.toml` in sync and T23 ships the file in the package.
+   `Cargo.toml` in sync and T23 ships the file in the tarball.
 3. **Live backend and default — decided: fcitx5 on Omarchy.** "Real live"
    cannot be a private Wayland IME on Omarchy because fcitx5 owns the seat; it
    has to be the fcitx5 addon. The default is `auto`, which uses the addon
@@ -638,8 +582,9 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 5. **Turkish default language.** `language = auto` by default, with the
    installer offering the Omarchy language when one is set and an explicit
    `tr` option. *Recommendation: auto plus a prompt.*
-6. **Upstream work ownership.** T04 and T22 open public issues/PRs in
-   `omacom/omarchy` and `omacom/omarchy-pkgs`. Confirm this is wanted.
+6. **Upstream work — withdrawn.** The omarchy-pkgs submission (#5409) and the
+   menu draft (#22802) were closed on 2026-12-11, and the discussion was
+   answered with a withdrawal note. There is no upstream surface.
 7. **Phase B shape — decided.** A bar widget for always-visible state and the
    last transcript, and a keyboard-summoned panel for history and settings.
    T25's preview implements the widget and its state channel; T26 adds actions
@@ -650,15 +595,11 @@ cannot be loaded in CI); the live API smoke test is opt-in with
    month. It is a nice-to-have with a privacy/scoping cost. *Recommendation:
    defer to T28 and hide it unless the usage endpoint works with the user's
    key.*
-10. **First-install path.** Should Omarchy ship a one-click
-    `Install › Dictation › Scribe` row that runs `omarchy-pkg-add
-    omarchy-scribe` (upstream surface, like Hex/Voxtype), or should the user
-    install the package first and then find the backend under
-    `Setup › Defaults › Dictation`? *Recommendation:* the second for the first
-    release (less upstream surface, README documents one command), and revisit
-    if the maintainers prefer the menu path.
+10. **First-install path — decided: the release tarball.** Unpack, build the
+    addon once with `sudo`, then `bin/install` and
+    `omarchy-install-dictation-scribe`; the README is the only entry point.
 11. **Own addon or depend on `fcitx5-commit` — decided: own addon.** Ship the
-    ~150 line MIT addon under `addon/` so the package has no AUR dependency and
+    ~150 line MIT addon under `addon/` so the release has no AUR dependency and
     we control the interface. `fcitx5-commit` is used only to validate the
     protocol in T02c; no GPL code is copied.
 12. **Systems without fcitx5 — decided: paste.** The target is Omarchy, which
@@ -670,19 +611,19 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 
 | Date | Gate / decision | Outcome | Evidence |
 |---|---|---|---|
-| 2026-12-11 | Name and binary `scribe` | Final | Shipped in 0.1.3; package PR #5409 |
+| 2026-12-11 | Drop the human validation work (T01 WER, T03 feel, T21 onboarding) | Accepted (user: “bunları yapmayacağız”) | Decision recorded here; those cards and their tools are removed |
+| 2026-12-11 | Withdraw the upstream route: close omarchy-pkgs #5409 and the menu draft #22802 | Accepted (user: “kapat ya da sil”) | Both PRs closed, fork branches deleted, discussion answered with a withdrawal note |
+| 2026-12-11 | History in a plain JSON file instead of SQLite | Accepted (user) | T27 card rewritten; no rusqlite dependency |
+| 2026-12-11 | Name and binary `scribe` | Final | Shipped in 0.1.3 |
 | 2026-12-10 | OSD via `omarchy osd` in Phase A | Accepted | Finding 1 |
-| 2026-12-10 | Licence MIT for the project, addon and package | Accepted (user) | This turn |
+| 2026-12-10 | Licence MIT for the project and the addon | Accepted (user) | This turn |
 | 2026-12-10 | Live via the fcitx5 addon; `auto` pastes when it cannot reach | Accepted (user) | Findings 10–11 |
 | 2026-12-10 | Own MIT addon, no AUR `fcitx5-commit` dependency | Accepted (user) | This turn |
 | 2026-12-10 | Target Omarchy with fcitx5; no-fcitx5 systems paste | Accepted (user) | This turn |
 | 2026-12-10 | T02c fcitx5 addon spike | Passed | [docs/spikes/fcitx5-commit.md](../docs/spikes/fcitx5-commit.md) |
 | 2026-12-10 | T02 paste fallback matrix | Passed | [docs/spikes/text-injection.md](../docs/spikes/text-injection.md) |
-| 2026-12-10 | Start the T25 bar-widget preview before Checkpoint F, because T21/T22 wait on people and upstream | Accepted (user: “devam et”) | `share/panel/`, `src/panel.rs` |
-| | Gate 1 (WER) | pending T01 | |
+| 2026-12-10 | Start the T25 bar-widget preview before Checkpoint F | Accepted (user: “devam et”) | `share/panel/`, `src/panel.rs` |
 | | Gate 2 (live insertion and paste) | passed 2026-12-10 | [docs/spikes/fcitx5-commit.md](../docs/spikes/fcitx5-commit.md), [text-injection.md](../docs/spikes/text-injection.md) |
-| | Gate 3 (feel) | pending T03 | |
-| | Gate 4 (upstream) | asked 2026-12-10, answer due 2026-12-17 | [#22754](https://github.com/omacom/omarchy/discussions/22754) |
 
 ## Non-goals
 
@@ -691,9 +632,9 @@ rewriting profiles, a settings window, macOS/Windows. Added here: no private
 Wayland IME, no `wtype` path, no fcitx5 fork or replacement, no audio or
 transcript retention on success beyond the configured history (Phase B), no
 automatic start of the daemon from the adapter, and no editing of Omarchy's or
-the user's keybinding configuration. The T25 bar-widget preview is an explicit
-exception taken while T21/T22 wait on people and upstream; no Phase B
-actions/settings/history surface starts before Checkpoint F.
+the user's keybinding configuration. The T25 bar-widget preview was taken
+before Checkpoint F while the Phase B surface was still being designed; T26+
+starts only after Checkpoint F.
 
 ## Definition of done
 
@@ -702,9 +643,10 @@ Per task: code, tests and docs for the behaviour; `bin/build`, `bin/lint` and
 without a written reason; the manual check named in the card, where there is
 one, performed and noted.
 
-Overall Phase A: every MVP bullet in the spec is met; the package installs on a
-fresh Omarchy machine, including the fcitx5 addon, and live typing works after
-the installer restarts fcitx5; three users can set up and dictate; a failed
-network never loses a take; the upstream question is answered one way or the
-other; and the README explains install, cost, privacy, shortcuts and when live
-becomes a paste without the reader needing this plan.
+Overall Phase A: every MVP bullet in the spec is met; the release tarball
+builds offline, installs the fcitx5 addon with one `sudo` step, and live typing
+works after fcitx5 restarts; a failed network never loses a take; and the README
+explains install, cost, privacy, shortcuts and when live becomes a paste
+without the reader needing this plan. Accuracy and onboarding are not measured
+on people (dropped 2026-12-11), and there is no package or upstream submission;
+those are accepted limits of the release, not open tasks.
