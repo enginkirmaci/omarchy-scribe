@@ -51,6 +51,7 @@ git archive --format=tar HEAD |
     tar -x -C "$stage/$name" \
         --exclude=packaging \
         --exclude=.github \
+        --exclude=.vscode \
         --exclude=docs \
         --exclude=tasks \
         --exclude=tools

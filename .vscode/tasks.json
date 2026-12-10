@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "scribe: build (debug)",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["build"],
+      "options": {
+        "env": {
+          "PATH": "${env:HOME}/.cargo/bin:${env:PATH}"
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "scribe: test",
+      "type": "shell",
+      "command": "./bin/test",
+      "problemMatcher": []
+    },
+    {
+      "label": "scribe: lint",
+      "type": "shell",
+      "command": "./bin/lint",
+      "problemMatcher": []
+    },
+    {
+      "label": "scribe: release tarball",
+      "type": "shell",
+      "command": "tools/package-release",
+      "options": {
+        "env": {
+          "PATH": "${env:HOME}/.cargo/bin:${env:PATH}"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  // Debugging needs the CodeLLDB extension (vadimcn.vscode-lldb), which is
+  // recommended in .vscode/extensions.json. The `cargo` blocks build a debug
+  // binary; the release binary from bin/build is not used here.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Stop the installed unit first, or this second daemon cannot bind the
+      // socket: systemctl --user stop omarchy-scribe
+      "name": "Scribe: daemon",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--bin", "scribe"],
+        "filter": {
+          "name": "scribe",
+          "kind": "bin"
+        }
+      },
+      "args": ["daemon"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1",
+        // uwsm sets this in the session; a VS Code launched outside it does not.
+        "OMARCHY_PATH": "/usr/share/omarchy"
+      }
+    },
+    {
+      "name": "Scribe: doctor",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--bin", "scribe"],
+        "filter": {
+          "name": "scribe",
+          "kind": "bin"
+        }
+      },
+      "args": ["doctor", "--json"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1",
+        "OMARCHY_PATH": "/usr/share/omarchy"
+      }
+    },
+    {
+      // The key comes from ELEVENLABS_API_KEY, ~/.config/omarchy-scribe/api-key
+      // or the legacy ~/.config/elevenlabs/api-key, exactly like the product.
+      "name": "Scribe: transcribe a WAV",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--bin", "scribe"],
+        "filter": {
+          "name": "scribe",
+          "kind": "bin"
+        }
+      },
+      "args": [
+        "transcribe",
+        "--file",
+        "${input:wav}",
+        "--mode",
+        "${input:mode}",
+        "--json"
+      ],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+      }
+    },
+    {
+      "name": "Scribe: lib tests",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["test", "--no-run", "--lib"],
+        "filter": {
+          "name": "scribe",
+          "kind": "lib"
+        }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Scribe: doctor tests",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["test", "--no-run", "--test", "doctor"],
+        "filter": {
+          "name": "doctor",
+          "kind": "test"
+        }
+      },
+      "args": ["--nocapture"],
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      // For a daemon started by hand or by systemd. CodeLLDB asks which
+      // process; pick the `scribe daemon` one.
+      "name": "Scribe: attach to daemon",
+      "type": "lldb",
+      "request": "attach",
+      "pid": "${command:pickProcess}"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "wav",
+      "type": "promptString",
+      "description": "Path to a 16 kHz mono WAV",
+      "default": "${workspaceFolder}/sample.wav"
+    },
+    {
+      "id": "mode",
+      "type": "pickString",
+      "description": "Transcription mode",
+      "options": ["realtime", "batch"],
+      "default": "realtime"
+    }
+  ]
+}

@@ -282,9 +282,25 @@ tools/look-panel-tooltip ar /tmp/tooltip-ar.png
 tools/lint-panel share/panel/*.qml
 ```
 
-CI runs the Rust tests, lint and the compile-only addon job in Arch containers;
-the live API smoke test is opt-in with `SCRIBE_LIVE_TEST=1`. The tests never
-touch the live API, the microphone or the running desktop.
+CI runs the Rust tests, lint, the shell/spike tests and the compile-only addon
+job in Arch containers; live API calls stay manual. The tests never touch the
+live API, the microphone or the running desktop.
+
+### Debugging in VS Code
+
+The repository ships `.vscode/launch.json` with CodeLLDB configurations for:
+
+- the daemon, `scribe doctor`, and a WAV through `scribe transcribe` (it asks
+  for the path and realtime/batch);
+- the library tests and the `doctor` integration tests;
+- attaching to a daemon that is already running.
+
+Install the recommended extensions when VS Code asks; debugging needs
+CodeLLDB. The daemon configuration uses the same socket as the product, so
+stop the installed unit first (`systemctl --user stop omarchy-scribe`) or give
+the debug session a private `XDG_RUNTIME_DIR`. The key is read exactly like
+the product's: `ELEVENLABS_API_KEY`, then
+`~/.config/omarchy-scribe/api-key`, then the legacy file.
 
 `tools/look-panel` runs Omarchy's plugin preview with a known `Color`-name bug
 patched, so the widget is drawn with the active theme; `tools/look-panel-tooltip`
