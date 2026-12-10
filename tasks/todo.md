@@ -398,13 +398,13 @@ target platform, without the live API or a desktop.
 
 **Verification:**
 - [x] Push a branch with the workflow and open the run; all jobs green:
-      run 48591032390 on `main` (Rust and fcitx5 addon).
+      run 48594569695 on `main` (Rust and fcitx5 addon).
 - [x] A deliberate lint error fails the local equivalent (`-D warnings` failed
       on a real `await_holding_lock` finding during development).
 
 **Files likely touched:** `.github/workflows/test.yml`
 
-**Notes:** Implemented 2026-12-10. The first real GitHub run (48591032390) is
+**Notes:** Implemented 2026-12-10. The latest real GitHub run (48594569695) is
 green for both jobs. Validated with actionlint 1.7.12 and by reproducing both jobs in an
 `archlinux:latest` container: the addon build linked `libFcitx5Core.so.7` and
 `libFcitx5Utils.so.2` with no unresolved libraries. The Rust job installs
