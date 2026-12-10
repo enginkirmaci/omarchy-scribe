@@ -645,6 +645,19 @@ async fn doctor_adapter_check_catches_collapsed_verbs() {
 }
 
 #[tokio::test]
+async fn doctor_accepts_the_shipped_adapter_that_resolves_scribe_beside_itself() {
+    let fixture = Fixture::new();
+    fixture.script(
+        "omarchy-dictation-scribe",
+        include_str!("../share/omarchy-dictation-scribe"),
+    );
+
+    let report = doctor::check(&fixture.env(), &Options::default()).await;
+    let check = report.get(ids::ADAPTER_VERBS).unwrap();
+    assert_eq!(check.level, Level::Ok, "{}", check.message);
+}
+
+#[tokio::test]
 async fn doctor_reports_the_language_and_spool_size() {
     let fixture = Fixture::new();
     fixture.write(&fixture.config_home.join("omarchy/language"), "tr-TR\n");

@@ -36,5 +36,8 @@ Phase A, the invisible core:
 - A preflight for the T03 feel prototype: Node, key, `pw-record`, the fcitx5
   addon and the default source, checked before a participant session without
   opening the microphone.
+- `scribe doctor` recognizes the adapter forwarding the verb through its
+  resolved binary (`"$scribe_bin" "$1"`), so a correct adapter no longer gets a
+  false "collapsed verbs" warning.
 
 The Phase B actions/settings/history and packaging are not in this release.

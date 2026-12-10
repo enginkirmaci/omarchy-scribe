@@ -1128,9 +1128,19 @@ idempotently.
 
 **Verification:**
 - [x] `tests/shell/installer.sh`
-- [ ] Manual fresh run with a temp `HOME`: no key → prompt → verify → service →
+- [x] Manual fresh run with a temp `HOME`: no key → prompt → verify → service →
       backend selected; `scribe doctor` clean.
-- [ ] `stat -c '%a' ~/.config/omarchy-scribe/api-key` is `600`.
+      Run twice on 2026-12-10 with `bin/install` and the installed helper: once
+      with `$ELEVENLABS_API_KEY`, once by piping the key into the hidden prompt.
+      Both verified against the live API, selected `scribe`, enabled the unit,
+      and wrote `inject = "auto"`. `doctor` reported 0 failures with the daemon
+      running after the adapter-check fix; the one remaining failure was
+      `toggle_bind`, because this desktop deliberately unbinds `ALT + SPACE`
+      (the Right Alt push-to-talk pair is present). That is the doctor telling
+      the truth about a local choice, not an installer defect.
+- [x] `stat -c '%a' ~/.config/omarchy-scribe/api-key` is `600`.
+      Checked in the temp `HOME` after both runs: key, config and install
+      record are all `600`.
 
 **Files likely touched:** `share/omarchy-install-dictation-scribe`,
 `tests/shell/installer.sh`
@@ -1169,8 +1179,11 @@ user removes the backend.
 
 **Verification:**
 - [x] `tests/shell/remove.sh`
-- [ ] Manual: install, remove, confirm `cat ~/.config/omarchy/defaults/dictation`
+- [x] Manual: install, remove, confirm `cat ~/.config/omarchy/defaults/dictation`
       shows the previous backend and the unit is gone.
+      Temp `HOME`, previous backend `elevenlabs`: `remove --yes` stopped and
+      disabled the unit (fake `systemctl` log), restored `elevenlabs`, removed
+      `installed-state`, and kept the key and config.
 
 **Files likely touched:** `share/omarchy-remove-dictation-scribe`,
 `tests/shell/remove.sh`

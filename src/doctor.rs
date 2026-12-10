@@ -1428,18 +1428,10 @@ fn adapter_check(env: &Env) -> Check {
         .filter(|line| !line.trim_start().starts_with('#'))
         .collect::<Vec<_>>()
         .join("\n");
-    let normalized: String = active
-        .chars()
-        .filter(|character| {
-            !character.is_whitespace()
-                && *character != '"'
-                && *character != '\''
-                && *character != '{'
-                && *character != '}'
-        })
-        .collect::<String>()
-        .to_ascii_lowercase();
-    let forwards = normalized.contains("scribe$1") || normalized.contains("$scribe$1");
+    // The verb is forwarded as `$1` to a scribe command. That can be the
+    // literal `scribe "$1"`, or a resolved path such as
+    // `"$scribe_bin" "$1"` when the adapter finds the binary beside itself.
+    let forwards = forwards_the_verb(&active);
     let verbs = ["start", "stop", "toggle"]
         .iter()
         .all(|verb| active.contains(verb));
@@ -1463,6 +1455,25 @@ fn adapter_check(env: &Env) -> Check {
             "the adapter must run `exec scribe \"$1\"`; collapsing the verbs breaks push-to-talk and `auto`",
         )
     }
+}
+
+/// True when a line passes the literal `$1` to a command whose name contains
+/// `scribe`. Comments are already stripped by the caller.
+fn forwards_the_verb(active: &str) -> bool {
+    active.lines().any(|line| {
+        let mut previous = "";
+        for token in line.split_whitespace() {
+            if matches!(token, "$1" | "\"$1\"" | "'$1'") {
+                let command =
+                    previous.trim_matches(|character| character == '"' || character == '\'');
+                if command.to_ascii_lowercase().contains("scribe") {
+                    return true;
+                }
+            }
+            previous = token;
+        }
+        false
+    })
 }
 
 fn spool_check(paths: &Paths) -> Check {
