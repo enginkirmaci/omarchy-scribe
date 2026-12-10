@@ -1359,9 +1359,10 @@ keep both in step. The recipe is staged in this repository because the
 release and for T22's menu rows. `!lto` is required: makepkg's `-flto=auto`
 puts ring's pregenerated assembly into bitcode that the Rust link does not
 consume, and the package fails to link without it. `tools/package-release`
-pins `SOURCE_DATE_EPOCH` to the 0.1.0 release date so later commits do not
-change the tarball checksum; regenerate the recipe's sum if the sources under
-`src/`, `addon/`, `share/`, `bin/` or `Cargo.*` change. The release workflow
+pins `SOURCE_DATE_EPOCH` to the 0.1.0 release date and keeps docs, tasks and
+the spike tools out of the tarball, so documentation edits do not change the
+checksum; regenerate the recipe's sum if the sources under `src/`, `addon/`,
+`share/`, `bin/`, `tests/` or `Cargo.*` change. The release workflow
 cannot publish while the repository is private and no `v*` tag is pushed; the
 container proved install/remove, not the menu, a dictation or the addon being
 loaded.
