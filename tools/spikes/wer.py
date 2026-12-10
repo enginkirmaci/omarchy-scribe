@@ -124,6 +124,7 @@ def score(
                 "reference": reference_text,
                 "hypothesis": hypothesis_text,
                 "ref_words": len(ref_normalized),
+                "raw_ref_words": len(ref_raw),
                 "normalized_errors": edit_distance(ref_normalized, hyp_normalized),
                 "normalized_wer": word_error_rate(ref_normalized, hyp_normalized),
                 "raw_errors": edit_distance(ref_raw, hyp_raw),
@@ -134,7 +135,8 @@ def score(
 
 
 def aggregate(rows: list[dict[str, object]], prefix: str) -> dict[str, float | int]:
-    words = sum(int(row["ref_words"]) for row in rows)
+    key = "ref_words" if prefix == "normalized" else "raw_ref_words"
+    words = sum(int(row[key]) for row in rows)
     errors = sum(int(row[f"{prefix}_errors"]) for row in rows)
     return {
         "words": words,
@@ -182,6 +184,7 @@ def self_test() -> None:
     rows = score(references, hypotheses)
     assert rows[0]["normalized_errors"] == 2
     assert aggregate(rows, "normalized")["wer"] == 0.5
+    assert aggregate(rows, "raw")["wer"] == 0.75
     print("wer self-test: ok")
 
 
