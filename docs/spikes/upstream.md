@@ -94,3 +94,27 @@ record either the answer or a dated "no answer after 7 days". With no answer,
 ship the local product and leave T22/T23 blocked, with the discussion linked in
 the README. If the answer is an explicit no, record the deferral and its
 reason.
+
+## T22 patch prepared (not submitted)
+
+On 2026-12-11 the menu/i18n change was written and tested against upstream
+HEAD without opening a PR, because Gate 4 still has no answer and the plan
+allows the PR only after a "no objection".
+
+- Patch: [packaging/omarchy-menu/t22-dictation-scribe.patch](../packaging/omarchy-menu/t22-dictation-scribe.patch)
+  (README next to it). It adds `setup.default.dictation.scribe` (shown only
+  while the package's installer is on `PATH`, action
+  `omarchy-default-dictation scribe`) and `remove.dictation.scribe` (guarded
+  by `omarchy-pkg-present omarchy-scribe`), extends the `remove.dictation`
+  parent guard, and adds the two English labels.
+- `git apply --check` passes on a fresh upstream clone; upstream
+  `menu-test.sh`, `menu-guards-test.sh`, `menu-guard-budget-test.sh` and
+  `i18n-test.sh` all pass on the patched tree.
+- The `dictation.scribeReady` cli key mentioned in the task card is
+  intentionally omitted: Omarchy's i18n test requires every cli key to be
+  referenced by an upstream script, and the installer that would use it ships
+  in this package. Adding it would fail upstream CI for a string Omarchy
+  cannot see.
+- After a positive answer: open the PR from a fork with this patch, link the
+  discussion answer, and run the same four tests plus a menu walk-through on a
+  machine with the package installed.

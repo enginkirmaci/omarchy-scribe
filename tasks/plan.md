@@ -15,7 +15,9 @@ resumable four-configuration runner, and T03's feel prototype has a preflight;
 the corpus and the three sessions are the open human work. Packaging is staged:
 a reproducible tarball, a tag workflow and an omarchy-pkgs recipe that builds
 offline (built and installed in a clean Arch container); publishing waits for a
-public tag, and the upstream menu PR for Gate 4. The three-user onboarding test
+public tag, and the upstream menu PR for Gate 4. The menu patch itself is
+written and passes Omarchy's menu and i18n tests; it is held until the
+discussion is answered. The three-user onboarding test
 is next. A Phase B bar-widget
 preview (T25) and its state channel are implemented: the
 light/dark and Danish/Arabic visual matrix is done, and the widget was checked

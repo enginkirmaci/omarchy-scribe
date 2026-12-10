@@ -1271,6 +1271,14 @@ for it in T04.
 `default/i18n/en/menu.json`, `default/i18n/en/cli.json`
 
 **Notes:** Omarchy owns the recording bindings; this PR must not touch them.
+On 2026-12-11 the patch was prepared and tested without submitting it:
+`packaging/omarchy-menu/t22-dictation-scribe.patch` applies to upstream HEAD,
+adds the two rows and labels, and passes Omarchy's `menu-test.sh`,
+`menu-guards-test.sh`, `menu-guard-budget-test.sh` and `i18n-test.sh`. The
+`dictation.scribeReady` key from the card is intentionally omitted: upstream's
+i18n test requires every cli key to be referenced by an upstream script, and
+the installer ships in this package. The PR itself waits for Gate 4; the local
+menu walk-through waits for the package to be installed on the desktop.
 
 ---
 
