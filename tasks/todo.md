@@ -258,11 +258,13 @@ partials, run it with three people, and choose the commit strategy and
 threshold.
 
 **Acceptance criteria:**
-- [ ] `tools/spikes/feel_test.mjs` captures the mic with
+- [x] `tools/spikes/feel_test.mjs` captures the mic with
       `pw-record --rate 16000 --channels 1 --raw --format s16 --latency 20ms -`
       (long options only), streams to Realtime, types committed segments with
       the fcitx5 D-Bus addon T02c validates, shows the partial tail as
       `SetPreedit` (or OSD-only if preedit fails), and drives `omarchy osd`.
+      Exercised with a fake `pw-record`, a local WebSocket server and fake
+      `busctl`/`omarchy`; the live microphone and key still need a session.
 - [ ] Four configurations tested: VAD silence threshold 0.8 s, 1.2 s, 1.5 s,
       and `commit_strategy=turn_prediction` on `scribe_v3_live`.
 - [ ] Three participants, counterbalanced order, each dictating three minutes
@@ -284,10 +286,11 @@ threshold.
 `docs/spikes/feel-test.md`
 
 **Notes:** This prototype is the product's interaction risk, not its code. The
-protocol and report skeleton are in `docs/spikes/feel-test.md`; the prototype
-script is still missing. If it fails, T13 onward changes shape; do not proceed
-to the engine without a decision. If preedit makes apps flicker, fall back to commit-only and say so in
-the report; do not reach for `wtype`.
+protocol and report skeleton are in `docs/spikes/feel-test.md`; the script now
+runs against fakes and is ready for a real session. If it fails, T13 onward
+changes shape; do not proceed to the engine without a decision. If preedit
+makes apps flicker, fall back to commit-only and say so in the report; do not
+reach for `wtype`.
 
 ---
 
