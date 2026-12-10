@@ -60,33 +60,25 @@ Two lines that matter:
 
 ## Install
 
-### Package (release path, not published yet)
+### Package (release path)
 
 The release package installs the binary, the adapter, the unit and the fcitx5
 addon under `/usr`. The order is **install the package, then select the
 backend**:
 
 ```bash
-sudo pacman -S omarchy-scribe
+sudo pacman -S omarchy-scribe   # once the omarchy-pkgs recipe lands
 omarchy-install-dictation-scribe
 scribe doctor
 ```
 
 Once the upstream menu rows land (T22), the same installer is reachable as
 `Setup › Defaults › Dictation › Scribe`, and `Remove › Dictation › Scribe` runs
-the removal helper. The package is not published yet; packaging is task T23.
-A local package can be built and tried without the repositories:
-
-```bash
-tools/package-release
-cp -r packaging/omarchy-pkgs/pkgbuilds/omarchy-scribe /tmp/omarchy-scribe-pkg
-cp dist/omarchy-scribe-0.1.0.tar.gz /tmp/omarchy-scribe-pkg/
-(cd /tmp/omarchy-scribe-pkg && makepkg --nodeps)
-sudo pacman -U /tmp/omarchy-scribe-pkg/omarchy-scribe-0.1.0-1-x86_64.pkg.tar.zst
-omarchy-install-dictation-scribe
-```
-
-Until then use the local preview below.
+the removal helper. The
+[v0.1.0 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.0)
+is on the releases page; the omarchy-pkgs recipe is prepared in
+`packaging/omarchy-pkgs/` and is not in the repositories yet. Until it lands,
+use the local preview below.
 
 ### Local preview
 
