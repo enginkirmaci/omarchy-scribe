@@ -8,8 +8,10 @@ Status: Phase A in progress. T02/T02c/T05–T20 are done. Manual desktop checks,
 a real onboarding session and a paid live transcription are the verification
 gaps; the first GitHub Actions run is green, and the local install, unit
 start/status and uninstall were exercised on the real HOME. The README and
-the configuration/privacy/troubleshooting docs are drafted; the three-user
-onboarding test, menu/removal symmetry and packaging are next. A Phase B
+the configuration/privacy/troubleshooting docs are drafted; T04's upstream
+suggestion is posted ([#22754](https://github.com/omacom/omarchy/discussions/22754))
+and waits for an answer; the three-user onboarding test, menu/removal symmetry
+and packaging are next. A Phase B
 bar-widget preview (T25) and its state channel are implemented: the
 light/dark and Danish/Arabic visual matrix is done, and the widget was checked
 on the live bar with a 23 ms measured push after a toggle. Phase B
@@ -394,7 +396,9 @@ redesigned before T13, not patched after.
 T22/T23. An explicit no means no upstream packaging: user install from a
 release tarball, and T22/T23 are recorded as a deliberate deferral. No answer
 after 7 days means ship the local product and leave the upstream tasks
-blocked, with the issue linked in the README.
+blocked, with the issue linked in the README. Asked on 2026-12-10 in
+[discussion #22754](https://github.com/omacom/omarchy/discussions/22754);
+answer due 2026-12-17.
 
 ### Phase 0 — Validate the premise
 
@@ -670,9 +674,9 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 | 2026-12-10 | T02 paste fallback matrix | Passed | [docs/spikes/text-injection.md](../docs/spikes/text-injection.md) |
 | 2026-12-10 | Start the T25 bar-widget preview before Checkpoint F, because T21/T22 wait on people and upstream | Accepted (user: “devam et”) | `share/panel/`, `src/panel.rs` |
 | | Gate 1 (WER) | pending T01 | |
-| | Gate 2 (live insertion and paste) | pending T02c/T02 | |
+| | Gate 2 (live insertion and paste) | passed 2026-12-10 | [docs/spikes/fcitx5-commit.md](../docs/spikes/fcitx5-commit.md), [text-injection.md](../docs/spikes/text-injection.md) |
 | | Gate 3 (feel) | pending T03 | |
-| | Gate 4 (upstream) | pending T04 | |
+| | Gate 4 (upstream) | asked 2026-12-10, answer due 2026-12-17 | [#22754](https://github.com/omacom/omarchy/discussions/22754) |
 
 ## Non-goals
 

@@ -299,25 +299,29 @@ cloud-only dictation backend may be packaged and offered under
 - [x] Existing issues/discussions about cloud dictation, Scribe, Voxtype
       streaming and paid backends searched; findings linked in
       `docs/spikes/upstream.md` (#4472, #17028, #17230; no duplicate).
-- [ ] A focused Discussion opened in Suggestions (the contribution guide
+- [x] A focused Discussion opened in Suggestions (the contribution guide
       reserves issues for verified bugs), or a comment added to the right
       existing thread, stating: opt-in only, user-supplied key, audio leaves
       the machine, cost, package name `omarchy-scribe`/`scribe`, adapter
-      naming, no default change, and the link to the idea.
+      naming and no default change. The owner chose to keep the repository
+      private, so the body offers the spec/demo on request instead of linking
+      the idea; that part of the criterion is only partly met.
 - [ ] `docs/spikes/upstream.md` records the URL and either the maintainer's
-      answer or a dated "no answer after 7 days"; Gate 4 is marked.
+      answer or a dated "no answer after 7 days"; Gate 4 is marked. URL is
+      recorded; the answer is due by 2026-12-17.
 
 **Verification:**
-- [ ] Discussion URL reachable; summary in the report matches the thread.
-- [ ] T22/T23 stay unchecked until Gate 4 is at least "no objection".
+- [x] Discussion URL reachable; summary in the report matches the thread.
+- [x] T22/T23 stay unchecked until Gate 4 is at least "no objection".
 
 **Files likely touched:** `docs/spikes/upstream.md`
 
-**Notes:** The exact title and body are drafted in
-`docs/spikes/upstream.md`; nothing has been posted. The contribution guide
-routes feature ideas to Discussions → Suggestions, not issues. The repository
-is private at the moment, so the draft links it but the link must not be
-published until the owner makes it public (or the body drops the link).
+**Notes:** Posted 2026-12-10 as
+[discussion #22754](https://github.com/omacom/omarchy/discussions/22754) under
+Suggestions. The contribution guide routes feature ideas to Discussions, not
+issues. The repository stayed private, so the body omits the repo/spec link and
+offers a private demo; the duplicate search and the full posted body are in
+`docs/spikes/upstream.md`. Gate 4 waits until 2026-12-17.
 
 **Notes:** This can run in parallel with T01–T03 by a second person. Keep the
 issue short; the answer matters more than the prose.

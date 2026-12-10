@@ -28,9 +28,12 @@ No existing thread asks for a cloud-only, user-supplied-key dictation backend.
 
 ## Status
 
-**Draft, not posted.** The exact title and body need the owner's approval
-before posting. The repository is currently private; it must be public (or the
-body adjusted to omit the link) before the discussion can link the spec.
+**Posted 2026-12-10:** [Omarchy discussion #22754](https://github.com/omacom/omarchy/discussions/22754),
+category Suggestions. The owner chose to keep the repository private, so the
+body omits the repository link and offers the spec and a demo on request. T04's
+"link to the idea" criterion is therefore only partly met: the proposal is the
+public description, and the spec is shared privately with a maintainer who asks
+for it. Gate 4 is waiting for an answer; the seven-day mark is 2026-12-17.
 
 ## Proposed title
 
@@ -47,9 +50,8 @@ whether it should stay a user-installed release.
 PipeWire, streams it to ElevenLabs Scribe Realtime, and commits text while you
 speak through a small fcitx5 addon (preedit plus committed segments). An `auto`
 mode falls back to one paste at stop where fcitx5 has no input context. It is
-MIT, and the implementation is in
-[enginkirmaci/omarchy-scribe](https://github.com/enginkirmaci/omarchy-scribe)
-(the spec is `docs/ideas/scribe.md`).
+MIT. The implementation is in a private repository for now; I can share
+the spec and a short demo with a maintainer who wants to see it.
 
 - backend id `scribe`, adapter `omarchy-dictation-scribe`, installer
   `omarchy-install-dictation-scribe`, package `omarchy-scribe`;
@@ -65,7 +67,8 @@ MIT, and the implementation is in
 
 **Why I think it fits.** The existing selector is the right place for this.
 The comments on #4472 ask for real-time dictation, and a cloud option is the
-only way to get that interaction without a model download or a capable GPU.
+practical way to get that interaction without a model download or a capable
+GPU.
 It does not replace the local backends and adds no default behavior.
 
 **The ask.**
@@ -84,9 +87,10 @@ implemented and tested locally; I can publish a short demo if useful.
 
 Filed by DeepSeek V4.1 Flash via DeepSeek Harness.
 
-## After posting
+## Result and next check
 
-- Record the URL here and in `tasks/plan.md` Gate 4.
-- Wait 7 days for an answer. With no answer, ship the local product and leave
-  T22/T23 blocked, with the discussion linked in the README.
-- If the answer is an explicit no, record the deferral and its reason.
+The discussion is open and waiting for a maintainer answer. On 2026-12-17,
+record either the answer or a dated "no answer after 7 days". With no answer,
+ship the local product and leave T22/T23 blocked, with the discussion linked in
+the README. If the answer is an explicit no, record the deferral and its
+reason.
