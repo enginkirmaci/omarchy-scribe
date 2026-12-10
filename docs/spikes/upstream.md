@@ -1,0 +1,92 @@
+# Upstream appetite — Omarchy
+
+Task: T04. Gate 4 is a maintainer answer; T22/T23 stay blocked until it is
+"no objection" or better.
+
+## Route
+
+This is a feature suggestion, not a bug, so it belongs in
+[Discussions → Suggestions](https://github.com/omacom/omarchy/discussions/categories/suggestions),
+not in the issue tracker. The Omarchy contribution guidance reserves issues
+for verified bugs. The task card says "issue"; this report follows the
+repository's actual routing.
+
+## Duplicate search (2026-12-10)
+
+- [#4472 Better voice-to-text dictation default?](https://github.com/omacom/omarchy/discussions/4472)
+  — general backend comparison; a comment asks for real-time dictation, but it
+  is not a cloud/BYO-key proposal.
+- [#17028 Offer Hex as a third local dictation backend](https://github.com/omacom/omarchy/discussions/17028)
+  — local Hex; shipped in Omarchy 4.6.0. Not a cloud backend.
+- [#17230 Show ElevenLabs credits in the agents panel](https://github.com/omacom/omarchy/discussions/17230)
+  — credits display, not dictation.
+- `gh search issues --repo omacom/omarchy "ElevenLabs"` → no dictation issue.
+- `gh search issues --repo omacom/omarchy "cloud dictation"` and `"paid
+  backend"` → no match.
+
+No existing thread asks for a cloud-only, user-supplied-key dictation backend.
+
+## Status
+
+**Draft, not posted.** The exact title and body need the owner's approval
+before posting. The repository is currently private; it must be public (or the
+body adjusted to omit the link) before the discussion can link the spec.
+
+## Proposed title
+
+Suggestion: an opt-in cloud dictation backend (Scribe) with a user-supplied key
+
+## Proposed body
+
+Hi — thanks for making dictation pluggable and for the local backends
+(Voxtype, Superwhisper, Hex). I would like to ask whether a cloud-only,
+bring-your-own-key backend is acceptable as an additional opt-in option, or
+whether it should stay a user-installed release.
+
+**What it is.** Scribe is a Rust daemon that captures 16 kHz audio over
+PipeWire, streams it to ElevenLabs Scribe Realtime, and commits text while you
+speak through a small fcitx5 addon (preedit plus committed segments). An `auto`
+mode falls back to one paste at stop where fcitx5 has no input context. It is
+MIT, and the implementation is in
+[enginkirmaci/omarchy-scribe](https://github.com/enginkirmaci/omarchy-scribe)
+(the spec is `docs/ideas/scribe.md`).
+
+- backend id `scribe`, adapter `omarchy-dictation-scribe`, installer
+  `omarchy-install-dictation-scribe`, package `omarchy-scribe`;
+- opt-in only and never a default; audio leaves the machine; the user supplies
+  their own ElevenLabs key;
+- the installer shows the cost ($0.22 per audio hour realtime and $0.20 batch
+  at the 2026-11-17 pricing, linked from elevenlabs.io/pricing), verifies the
+  key before writing it, and stores it with mode `0600`;
+- failed recordings are spooled locally and recoverable; uninstall restores
+  the previous backend;
+- live typing uses fcitx5, which Omarchy already runs. There is no second IME
+  and no `wtype` path.
+
+**Why I think it fits.** The existing selector is the right place for this.
+The comments on #4472 ask for real-time dictation, and a cloud option is the
+only way to get that interaction without a model download or a capable GPU.
+It does not replace the local backends and adds no default behavior.
+
+**The ask.**
+
+1. Is a BYO-key cloud backend acceptable in `Setup › Defaults › Dictation`
+   (and `Remove › Dictation`) when it is opt-in and packaged in
+   `omarchy-pkgs`?
+2. Are there naming or packaging constraints I should follow (package,
+   adapter, key path, cost copy)?
+3. If not, I will ship it as a user-installed release tarball and document
+   that; no upstream change.
+
+I can open the menu/i18n PR after a "no objection" and handle the package
+recipe. I will not touch Omarchy's recording bindings. The daemon and addon are
+implemented and tested locally; I can publish a short demo if useful.
+
+Filed by DeepSeek V4.1 Flash via DeepSeek Harness.
+
+## After posting
+
+- Record the URL here and in `tasks/plan.md` Gate 4.
+- Wait 7 days for an answer. With no answer, ship the local product and leave
+  T22/T23 blocked, with the discussion linked in the README.
+- If the answer is an explicit no, record the deferral and its reason.

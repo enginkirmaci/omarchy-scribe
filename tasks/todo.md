@@ -296,20 +296,28 @@ cloud-only dictation backend may be packaged and offered under
 `Setup › Defaults › Dictation`, before building a package around the answer.
 
 **Acceptance criteria:**
-- [ ] Existing issues/discussions about cloud dictation, Scribe, Voxtype
-      streaming and paid backends searched; findings linked.
-- [ ] A focused issue opened (or a comment added to the right existing one)
-      stating: opt-in only, user-supplied key, audio leaves the machine, cost,
-      package name `omarchy-scribe`/`scribe`, adapter naming, no default
-      change, and the link to the idea.
+- [x] Existing issues/discussions about cloud dictation, Scribe, Voxtype
+      streaming and paid backends searched; findings linked in
+      `docs/spikes/upstream.md` (#4472, #17028, #17230; no duplicate).
+- [ ] A focused Discussion opened in Suggestions (the contribution guide
+      reserves issues for verified bugs), or a comment added to the right
+      existing thread, stating: opt-in only, user-supplied key, audio leaves
+      the machine, cost, package name `omarchy-scribe`/`scribe`, adapter
+      naming, no default change, and the link to the idea.
 - [ ] `docs/spikes/upstream.md` records the URL and either the maintainer's
       answer or a dated "no answer after 7 days"; Gate 4 is marked.
 
 **Verification:**
-- [ ] Issue URL reachable; summary in the report matches the thread.
+- [ ] Discussion URL reachable; summary in the report matches the thread.
 - [ ] T22/T23 stay unchecked until Gate 4 is at least "no objection".
 
 **Files likely touched:** `docs/spikes/upstream.md`
+
+**Notes:** The exact title and body are drafted in
+`docs/spikes/upstream.md`; nothing has been posted. The contribution guide
+routes feature ideas to Discussions → Suggestions, not issues. The repository
+is private at the moment, so the draft links it but the link must not be
+published until the owner makes it public (or the body drops the link).
 
 **Notes:** This can run in parallel with T01–T03 by a second person. Keep the
 issue short; the answer matters more than the prose.
