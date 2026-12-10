@@ -118,3 +118,26 @@ allows the PR only after a "no objection".
 - After a positive answer: open the PR from a fork with this patch, link the
   discussion answer, and run the same four tests plus a menu walk-through on a
   machine with the package installed.
+
+## Published and submitted (2026-12-11)
+
+The owner asked for the release and upstream work to go ahead even though Gate
+4 has no answer, so the project is public and both upstream pieces exist:
+
+- Repository: <https://github.com/enginkirmaci/omarchy-scribe> (MIT).
+- Release: <https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.1>.
+  The tarball is reproducible, its `SHA256SUMS` verifies from the download
+  directory, and 0.1.0 is marked superseded because of the realtime stop fix.
+- omarchy-pkgs package PR:
+  <https://github.com/omacom/omarchy-pkgs/pull/5407>. It adds the 0.1.1 recipe
+  and the `release/owners.json` entry; the recipe built from the published
+  tarball and was installed and removed in a clean Arch container.
+- Omarchy menu PR, opened **as a draft**:
+  <https://github.com/omacom/omarchy/pull/22802>. It applies to `quattro` at
+  `bffab22`; the four menu/i18n tests and `./test/all` pass.
+- Comment on the discussion:
+  <https://github.com/omacom/omarchy/discussions/22754#discussioncomment-20301578>.
+
+Gate 4 is still unanswered. The draft is deliberately not marked ready: if the
+answer is negative, it closes and the release remains a user-installed
+tarball; if it is positive, the draft is the review artifact.

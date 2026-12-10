@@ -53,6 +53,11 @@ tools/spikes/run_t01.sh
 skips a take that already has a hypothesis, and never prints the key. The
 individual calls it makes are below, for reproducing one row by hand.
 
+The same realtime client is in the product: `scribe transcribe --file <wav>
+--mode realtime --json` prints `{text, segments, model, duration_s}` for one
+file. Its `text` can be written into an `out/hyps-*.jsonl` row, so the WER can
+be re-measured with the Rust client as well as with the Node spike.
+
 Batch, one file at a time (`scribe_v3`, `language_code=tr`,
 `tag_audio_events=false`):
 

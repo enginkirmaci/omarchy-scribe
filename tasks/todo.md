@@ -35,17 +35,28 @@ output, a report, a link).
 - [ ] Human reviewed the direction before engine work.
 
 ### Checkpoint B — after T07
-- [ ] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
-- [ ] CI green on a pushed branch; clippy failures fail the build.
-- [ ] Config/key tests cover precedence, permissions, legacy fallback and
+- [x] `bin/build`, `bin/lint`, `bin/test` pass from a clean shell.
+      Re-run on 2026-12-11 under `env -i` with only HOME/PATH: 183 Rust tests
+      and 51 shell assertions, 0 failed, 0 ignored.
+- [x] CI green on a pushed branch; clippy failures fail the build.
+      `cargo clippy --all-targets -- -D warnings` runs in the Rust job.
+- [x] Config/key tests cover precedence, permissions, legacy fallback and
       language mapping.
-- [ ] Naming decided (binary `scribe` unless renamed first).
+      Precedence gaps closed on 2026-12-11: env over an existing key file, and
+      a configured key file over the default.
+- [x] Naming decided (binary `scribe` unless renamed first).
+      Final: binary `scribe`, package/unit `omarchy-scribe`.
 
 ### Checkpoint C — after T12
-- [ ] All engine tests pass without the live API.
+- [x] All engine tests pass without the live API.
+      183 tests, none ignored, no live key in the environment.
 - [ ] `scribe transcribe --file … --mode realtime` works manually against the
       API and the Rust client's WER matches the spike.
-- [ ] No transcript text at info level.
+      The live realtime call now returns the full transcript, including a clip
+      that ends on speech; the WER comparison still waits for T01.
+- [x] No transcript text at info level.
+      There is no logging framework; transcript text is only written by the
+      explicit `transcribe` output and `status`.
 
 ### Checkpoint D — after T17
 - [ ] Real end-to-end session: mic → fcitx5 preedit/commits (or one paste at
@@ -772,13 +783,15 @@ Rust client. This is also the batch client T16 reuses.
       transcript in stderr.
 - [x] Tests use a local HTTP server for batch and the local WS server for
       realtime; the live call is opt-in.
-- [ ] `docs/spikes/realtime-vs-batch.md` gains a note that the WER can be
+- [x] `docs/spikes/realtime-vs-batch.md` gains a note that the WER can be
       re-run with `scribe transcribe` (T01's scripts remain the baseline).
 
 **Verification:**
 - [x] `cargo test transcribe` (19 integration tests; full suite green)
 - [ ] Manual: `scribe transcribe --file sample.wav --mode realtime --json`
       against the live API; compare to T01's numbers.
+      The live call now returns the full transcript for a clip that ends on
+      speech (0.1.1 commit fix); the comparison still needs T01's corpus.
 
 **Files likely touched:** `src/batch.rs`, `src/cli.rs`,
 `tests/transcribe.rs`
@@ -786,8 +799,9 @@ Rust client. This is also the batch client T16 reuses.
 **Notes:** Implemented 2026-12-10. HTTP is `reqwest` 0.13 with
 `rustls-no-provider` plus the process-wide ring provider; no curl/jq. A live
 request with a deliberately invalid key proved HTTPS/TLS and the 401 mapping
-without cost; no paid transcription was run. `docs/spikes/realtime-vs-batch.md`
-does not exist yet (T01 owns it), so its note is still open. The WAV parser
+without cost. On 2026-12-11 a paid live batch and realtime call transcribed a
+3 s public Turkish clip correctly, and the note was added to
+`docs/spikes/realtime-vs-batch.md`. The WAV parser
 accepts plain 16-bit PCM mono and rejects float/stereo/other rates.
 
 ---
@@ -1290,6 +1304,11 @@ adds the two rows and labels, and passes Omarchy's `menu-test.sh`,
 i18n test requires every cli key to be referenced by an upstream script, and
 the installer ships in this package. The PR itself waits for Gate 4; the local
 menu walk-through waits for the package to be installed on the desktop.
+The release and upstream work went ahead on the owner's instruction: v0.1.1 is
+public, omarchy-pkgs PR #5407 is open, and the menu change is
+[draft PR #22802](https://github.com/omacom/omarchy/pull/22802) on `quattro`.
+The draft passes the four menu/i18n tests and `./test/all`; it stays a draft
+until the discussion is answered, and closes if the answer is no.
 
 ---
 
@@ -1357,8 +1376,10 @@ and a build that works without the network.
 - [x] `pacman -Qlp omarchy-scribe | grep fcitx5` shows both addon files.
       Five entries: `/usr/lib/fcitx5/`, the `.so`, `/usr/share/fcitx5/`,
       `/usr/share/fcitx5/addon/` and `scribe_commit.conf`.
-- [ ] Release page shows the tarball and checksum. Blocked: the repository is
-      private and no public tag has been pushed.
+- [x] Release page shows the tarball and checksum.
+      v0.1.1 is public with `omarchy-scribe-0.1.1.tar.gz` and a `SHA256SUMS`
+      that verifies from the download directory; v0.1.0 is marked superseded
+      because its realtime stop could lose the last segment.
 
 **Files likely touched:** `.github/workflows/release.yml` and, in the
 `omacom/omarchy-pkgs` checkout, `pkgbuilds/omarchy-scribe/PKGBUILD` and
@@ -1370,13 +1391,15 @@ keep both in step. The recipe is staged in this repository because the
 release and for T22's menu rows. `!lto` is required: makepkg's `-flto=auto`
 puts ring's pregenerated assembly into bitcode that the Rust link does not
 consume, and the package fails to link without it. `tools/package-release`
-pins `SOURCE_DATE_EPOCH` to the 0.1.0 release date and keeps docs, tasks and
+pins `SOURCE_DATE_EPOCH` to the 0.1.1 release date and keeps docs, tasks and
 the spike tools out of the tarball, so documentation edits do not change the
 checksum; regenerate the recipe's sum if the sources under `src/`, `addon/`,
 `share/`, `bin/`, `tests/` or `Cargo.*` change. The release workflow
-cannot publish while the repository is private and no `v*` tag is pushed; the
-container proved install/remove, not the menu, a dictation or the addon being
-loaded.
+published v0.1.1 on 2026-12-11 after the repository became public; the asset
+and its `SHA256SUMS` verify from the download directory. The recipe is open as
+[omarchy-pkgs PR #5407](https://github.com/omacom/omarchy-pkgs/pull/5407)
+(Greptile 5/5, no actionable issues). The container proved install/remove, not
+the menu, a dictation or the addon being loaded.
 
 ---
 
@@ -1406,7 +1429,8 @@ and recover from the common failures without asking anyone.
 - [x] `docs/troubleshooting.md` mirrors `scribe doctor` checks with fixes,
       including fcitx5 not running, the addon not loaded, and restarting
       fcitx5 after an upgrade.
-- [x] `CHANGELOG.md` has 0.1.0; README links to the plan and upstream issue.
+- [x] `CHANGELOG.md` has 0.1.0 and 0.1.1; README links to the plan and
+      upstream issue, and points at the v0.1.1 release.
 - [ ] A fresh user (or a temp `HOME`) follows only the README to a first
       transcript.
 
@@ -1425,8 +1449,10 @@ and recover from the common failures without asking anyone.
 commands, injection modes, recovery, uninstall, development), with
 `docs/configuration.md`, `docs/privacy.md`, `docs/troubleshooting.md` and
 `CHANGELOG.md`. Local links resolve and the files contain no personal paths or
-keys. The package/menu install section, the upstream-issue link and the
-temp-`HOME` first-transcript walk-through wait for T23; the task stays open.
+keys. On 2026-12-11 the README gained the package/menu install order and the
+v0.1.1 release link, and the upstream-issue link is present. The temp-`HOME`
+first-transcript walk-through and the Phase A DoD still wait for a real
+dictation; the task stays open.
 
 **Notes:** If a sentence needs the source code to make sense, it is the wrong
 sentence.
