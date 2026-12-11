@@ -95,14 +95,23 @@ Out of scope for the MVP: history, panel, settings UI, meetings, local models.
 - **Hold-to-talk with live typing** — technically broken, not a preference.
 - **macOS/Windows** — the value is Omarchy integration.
 
-## Open Questions
+## Questions this idea left open, and where they landed
 
-- Name: `scribe` collides with the model and with an existing repo; `söylə`,
-  `dikte`, `vox` are candidates.
-- Where do partials live: OSD only, or also the panel?
-- Punctuation policy: trust the model, or re-commit after a silence?
-- Should the panel show credits spent this month?
-- Licence: MIT, or GPL to match Omarchy's own tools?
+- **Name.** `scribe` (binary, adapter, panel) with `omarchy-scribe` as the
+  package/unit name, not `söylə`/`dikte`/`vox`. Shipped in 0.1.0.
+- **Where partials live.** Only on the OSD card: the volatile tail shows while
+  you speak (`docs/hud.md`), and the bar card shows the last finished
+  transcript. Partials in the bar were dropped because they change the bar
+  every few hundred milliseconds.
+- **Punctuation.** Trust the model; there is no re-commit after silence. The
+  live streaming client only commits on VAD or on stop, and the card's Commit
+  setting chooses between those two.
+- **Credits spent this month.** Not shown from the account. ElevenLabs'
+  subscription endpoint reports character credits (text-to-speech billing),
+  which does not describe dictation hours, so `scribe usage` sums the durations
+  in the local history and the card shows audio time instead. See T28 and the
+  decisions log in `tasks/plan.md`.
+- **Licence.** MIT for the project and the addon.
 
 ## References
 
