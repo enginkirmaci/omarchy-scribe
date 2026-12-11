@@ -412,8 +412,8 @@ history held one complete entry.
 
 ### Phase 5 — Ship
 
-- [ ] T23 Release tarball — S (needs T19)
-- [ ] T24 Documentation and definition-of-done pass — M (needs T19, T23)
+- [x] T23 Release tarball — S (needs T19)
+- [x] T24 Documentation and definition-of-done pass — M (needs T19, T23)
 
 ### Phase B — Surface
 

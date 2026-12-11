@@ -1066,17 +1066,26 @@ without a package manager and without a network at build time.
 - [x] Release page shows the tarball and checksum.
       v0.1.3 is public with `omarchy-scribe-0.1.3.tar.gz` and a `SHA256SUMS`
       that verifies from the download directory; v0.1.0 is marked superseded
-      because its realtime stop could lose the last segment.
+      because its realtime stop could lose the last segment. v0.2.0 is public
+      with `omarchy-scribe-0.2.0.tar.gz` (29.5 MB) and `SHA256SUMS`
+      (`0867fa73ecb78c342668d0b08947ff82cb45efff09950aa96a92b47a35eeced5`),
+      published by the `v0.2.0` tag's workflow run in 55 s.
 - [x] Rebuilding from the tag reproduces the published checksum.
       On 2026-12-11 a `git clone --depth 1 --branch v0.1.3` followed by
       `tools/package-release 0.1.3` produced
       `8a73963ea5bc24519452d35ee343ae2ae8eead1d584b480fa4b143c0b00b636b`,
-      byte-identical to the published `SHA256SUMS`.
+      byte-identical to the published `SHA256SUMS`. The same check on
+      `v0.2.0` produced
+      `0867fa73ecb78c342668d0b08947ff82cb45efff09950aa96a92b47a35eeced5`,
+      byte-identical again.
 
 **Verification:**
 - [x] `tools/package-release` from a clean checkout of `v0.1.3`; `sha256sum`
       matches the published `SHA256SUMS` (same hash as above).
 - [x] `gh release view v0.1.3 --json assets` lists the tarball and `SHA256SUMS`.
+- [x] The same two checks on `v0.2.0`: the tag rebuild matched, and
+      `gh release view v0.2.0 --json assets` lists the tarball and
+      `SHA256SUMS`.
 
 **Files likely touched:** `.github/workflows/release.yml`,
 `tools/package-release`
@@ -1121,7 +1130,11 @@ and recover from the common failures without asking anyone.
       0.1.3, `scribe doctor` reported only the expected missing-key `fail`, and
       `scribe status --json` answered. The addon commands were checked with
       `DESTDIR`: they install exactly `/usr/lib/fcitx5/libscribe_commit.so` and
-      `/usr/share/fcitx5/addon/scribe_commit.conf`.
+      `/usr/share/fcitx5/addon/scribe_commit.conf`. Repeated on the published
+      0.2.0 tarball the same day: checksum verified, offline build, temp `HOME`
+      install, `scribe 0.2.0`, a `doctor` that reports only the expected
+      warnings of a bare environment, and the same two addon files under
+      `DESTDIR`.
 
 **Verification:**
 - [x] README walk-through on a temp `HOME` for unpack, build, install, doctor
@@ -1398,6 +1411,7 @@ one more small read is enough.
 | T26 | 2026-12-11 | `3441115`, `1c3c307` | Settings over the socket and the card behind the bar icon |
 | T27 | 2026-12-11 | `3b9e49c`, `577c642` | JSON history, search, then the card's list and re-paste |
 | T28 | 2026-12-11 | `9095cf5` | Usage measured from the history, not from account credits |
+| T23/T24 | 2026-12-11 | `bef935f`, tag `v0.2.0` | Release 0.2.0: tarball and checksum published, tag rebuild matched, tarball walk-through on a temp `HOME` |
 
 ## Gate records
 
