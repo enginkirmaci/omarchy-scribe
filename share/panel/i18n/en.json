@@ -5,5 +5,20 @@
   "state.recording": "Scribe is listening",
   "state.finalising": "Scribe is transcribing",
   "state.error": "Scribe hit an error",
-  "tooltip.last": "Last transcript: %1"
+  "tooltip.last": "Last transcript: %1",
+  "panel.start": "Start",
+  "panel.stop": "Stop",
+  "panel.copy": "Copy",
+  "panel.paste": "Paste",
+  "panel.injection": "Injection",
+  "panel.commit": "Commit",
+  "panel.model": "Model",
+  "panel.language": "Language",
+  "panel.vad": "Silence",
+  "panel.osd": "On-screen card",
+  "panel.tones": "Tones",
+  "panel.saved": "Saved; the daemon restarts to apply it.",
+  "panel.keyPresent": "API key: present",
+  "panel.keyMissing": "API key: missing — run the installer",
+  "panel.settingsUnavailable": "Settings are not available; is the daemon running?"
 }

@@ -7,6 +7,10 @@
   level, in the spirit of Hex's dot scope. It is used when the plugin is
   installed and enabled, falls back to `omarchy osd` otherwise, and turns off
   with `osd = false`. See [docs/hud.md](docs/hud.md).
+- The bar icon now opens a card with Start/Stop, Copy and Paste, the seven
+  settings (injection, commit, model, language, silence threshold, on-screen
+  card, tones) and the daemon's answer or error; choices cycle so the card is
+  one surface.
 - Phase B settings: `scribe settings [--json]` and `settings set <key> <value>`
   over the daemon socket, validated against the documented values and written
   atomically with `toml_edit` so comments survive; a saved change restarts the

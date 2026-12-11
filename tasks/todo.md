@@ -1227,10 +1227,10 @@ start/stop dictation, and change the handful of settings that matter without a
 text editor.
 
 **Acceptance criteria:**
-- [ ] Panel actions: toggle recording, copy last transcript, re-paste it
-      (deferred injection), open settings. The commands exist
-      (`scribe toggle`, `copy-last`, `paste-last`); the card that calls them is
-      the remaining UI work.
+- [x] Panel actions: toggle recording, copy last transcript, re-paste it
+      (deferred injection), open settings. The card behind the bar icon calls
+      `scribe toggle`, `copy-last` and `paste-last`; every session is deferred
+      by construction because the paste is a single explicit action.
 - [x] Settings: model, language, commit strategy, VAD threshold, injection
       mode, OSD, tones; read via IPC `settings_get`, written via `settings_set`
       with validation and an atomic `toml_edit` write that keeps comments.
@@ -1241,9 +1241,11 @@ text editor.
       accepted values, and its in-memory config is only replaced after a
       successful write.
 - [x] The key is never displayed; the settings payload carries only
-      `key_present` and no code path can put the key in it.
-- [ ] The card follows the theme and the desktop text scale; animations under
-      300 ms and disabled with Omarchy's animation toggle.
+      `key_present` and the card renders "present"/"missing".
+- [x] The card follows the theme and the desktop text scale; animations under
+      300 ms and disabled with Omarchy's animation toggle. It is built from
+      `qs.Ui` (`PopupCard`, `Button`, `Toggle`, `PanelSeparator`) and adds no
+      motion of its own, so the shell's tokens, scale and reduce-motion apply.
 - [x] Tests cover settings round-trip, invalid values, atomic write and comment
       preservation.
 
@@ -1251,8 +1253,12 @@ text editor.
 - [x] `cargo test settings ipc`: 6 integration tests in `tests/settings.rs`,
       4 unit tests in `src/settings.rs`, and a daemon-socket test that writes
       through `settings_set` and reads the file back.
+- [x] `omarchy plugin validate share/panel` and `tools/lint-panel` are clean
+      (warnings only, from `bar.run` and the `Color` singleton the harness
+      cannot resolve).
 - [ ] `omarchy agent look plugin share/panel --set …` for each state; manual
-      round-trip from the card to the file.
+      round-trip from the card to the file. The preview harness renders the bar
+      icon but not the popup surface, so this needs the live bar.
 
 **Files likely touched:** `share/panel/Panel.qml`, `share/panel/BarWidget.qml`,
 `src/ipc.rs`, `src/config.rs`, `share/panel/i18n/en.json`
@@ -1263,8 +1269,14 @@ only validation rules; `settings_get`/`settings_set` are protocol commands with
 a `settings` payload and an optional human `note`; `scribe settings` and
 `scribe settings set key value` are the CLI; `copy-last`/`paste-last` read the
 newest history entry. The daemon's restart is opt-in on the
-`SettingsSource` so tests never touch the machine's unit. The QML card is not
-written yet.
+`SettingsSource` so tests never touch the machine's unit.
+
+The card is a `PopupCard` in `BarWidget.qml`: state and key line, Start/Stop,
+Copy, Paste, cycling buttons for injection/commit/model/language, −/+ for the
+VAD threshold, toggles for the on-screen card and tones, and the daemon's
+answer or error as one line. Choices cycle instead of opening nested menus so
+the card stays one surface; a saved value refreshes the card and the bar. It
+has not been clicked on a live bar yet.
 
 ---
 
