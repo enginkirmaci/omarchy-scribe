@@ -68,6 +68,18 @@ history_retention_entries = 1000
 | `history_retention_entries` | `1000` | integer `1..=100000`; outside is clamped with a warning | At most this many entries are kept, newest first. |
 | `key_file` | unset | path, absolute or relative to `~/.config/omarchy-scribe/` | Use a different key file. Precedence is described below. |
 
+## Changing values without an editor
+
+The bar panel (and `scribe settings set <key> <value>`) edits the seven values
+that matter day to day: `model`, `language`, `commit`,
+`vad_silence_threshold_secs`, `inject`, `osd` and `tones`. The daemon validates
+the change, rewrites this file in place with `toml_edit` (comments, ordering and
+keys it does not manage are kept), writes it `0600` through a temporary file and
+restarts itself so the new values apply. A rejected value changes nothing: the
+file and the running config stay as they were, and the caller gets a sentence
+saying what was wrong. The key is never shown; the panel only reports whether
+one is present.
+
 ## Injection modes
 
 - **`auto`** probes fcitx5 for a focused input context. If the addon is loaded

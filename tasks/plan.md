@@ -418,7 +418,7 @@ history held one complete entry.
 ### Phase B — Surface
 
 - [x] T25 Quickshell panel scaffold and state channel — M (needs T24)
-- [ ] T26 Panel actions and settings — M (needs T25)
+- [ ] T26 Panel actions and settings — M (needs T25; settings IPC and actions done, card pending)
 - [ ] T27 JSON history file and search — S/M (needs T26; storage and CLI done, panel list waits)
 - [ ] T28 Usage and cost display (optional) — S (needs T26)
 

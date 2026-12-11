@@ -341,3 +341,65 @@ async fn status_json_is_the_plain_snapshot() {
     let (result, ()) = tokio::join!(daemon.run(), client);
     result.unwrap();
 }
+
+#[tokio::test]
+async fn settings_are_read_and_written_over_the_socket() {
+    use std::collections::BTreeMap;
+    use std::fs;
+
+    use scribe::config::Config;
+    use scribe::ipc::Request;
+    use scribe::settings::SettingsSource;
+
+    let dir = TempDir::new().unwrap();
+    let path = socket(&dir);
+    let config_path = dir.path().join("config.toml");
+    fs::write(&config_path, "# mine\nmodel = \"scribe_v3_live\"\n").unwrap();
+
+    let daemon = Daemon::bind(
+        path.clone(),
+        FakeSession::new(Arc::default(), Arc::default()),
+        live(),
+    )
+    .await
+    .unwrap()
+    .with_settings(
+        SettingsSource::new(config_path.clone(), true),
+        Config::default(),
+    );
+
+    let client = async {
+        let got = ipc::send(&path, &Request::new(Command::SettingsGet))
+            .await
+            .unwrap();
+        assert!(got.ok);
+        let snapshot = got.settings.unwrap();
+        assert!(snapshot.key_present);
+        assert_eq!(snapshot.model, "scribe_v3_live");
+        assert!(!serde_json::to_string(&snapshot).unwrap().contains("sk_"));
+
+        let mut changes = BTreeMap::new();
+        changes.insert("model".to_string(), "scribe_v2_realtime".to_string());
+        changes.insert("osd".to_string(), "false".to_string());
+        let saved = ipc::send(&path, &Request::settings_set(changes))
+            .await
+            .unwrap();
+        assert!(saved.ok, "{:?}", saved.error);
+        assert_eq!(saved.settings.unwrap().model, "scribe_v2_realtime");
+
+        let text = fs::read_to_string(&config_path).unwrap();
+        assert!(text.contains("# mine"), "{text}");
+        assert!(text.contains("scribe_v2_realtime"), "{text}");
+        assert!(text.contains("osd = false"), "{text}");
+
+        let mut bad = BTreeMap::new();
+        bad.insert("inject".to_string(), "sometimes".to_string());
+        let refused = ipc::send(&path, &Request::settings_set(bad)).await.unwrap();
+        assert!(!refused.ok);
+        assert!(refused.error.unwrap().contains("auto, live or deferred"));
+
+        quit(&path).await;
+    };
+    let (result, ()) = tokio::join!(daemon.run(), client);
+    result.unwrap();
+}

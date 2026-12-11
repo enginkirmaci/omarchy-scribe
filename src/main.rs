@@ -29,8 +29,10 @@ fn main() -> ExitCode {
                  \x20      scribe retry-last | verify-key\n\
                  \x20      scribe config path|check\n\
                  \x20      scribe history [--json] [--limit N]\n\
+                 \x20      scribe settings [--json] | settings set <key> <value> ...\n\
                  \x20      scribe history search <text> [--json]\n\
                  \x20      scribe history clear --yes\n\
+                 \x20      scribe copy-last | paste-last\n\
                  \x20      scribe transcribe --file <wav> [--mode batch|realtime]\n\
                  \x20             [--json] [--events] [--pace realtime|none]\n\n\
                  Dictation commands talk to the running daemon over its local socket.",
@@ -59,6 +61,9 @@ fn main() -> ExitCode {
         Some("verify-key") => verify_key_command(),
         Some("config") => config_command(args),
         Some("history") => history_command(args),
+        Some("settings") => settings_command(args),
+        Some("copy-last") => last_transcript_command(false),
+        Some("paste-last") => last_transcript_command(true),
         Some("transcribe") => transcribe_command(args),
         Some(other) => {
             eprintln!("scribe: unknown argument `{other}`");
@@ -215,9 +220,12 @@ fn daemon_command() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let key_present = loaded_key.key.is_some();
     let (session, live) = runtime.block_on(daemon::build_session(&config, &paths, loaded_key.key));
+    let settings = scribe::settings::SettingsSource::new(paths.config_file.clone(), key_present)
+        .restarting(true);
     let daemon = match runtime.block_on(daemon::Daemon::bind(socket.clone(), session, live)) {
-        Ok(daemon) => daemon,
+        Ok(daemon) => daemon.with_settings(settings, config),
         Err(error) => {
             eprintln!("scribe: {error}");
             return ExitCode::FAILURE;
@@ -384,6 +392,152 @@ fn transcribe_setup_failure(options: &scribe::transcribe::Options, error: String
     }
     eprintln!("scribe: {error}");
     ExitCode::FAILURE
+}
+
+const SETTINGS_USAGE: &str = "Usage: scribe settings [--json]\n\
+       scribe settings set <key> <value> [<key> <value> ...]\n\
+\n\
+Keys: model, language, commit, vad_silence_threshold_secs, inject, osd, tones.";
+
+/// `scribe settings`: read or change the panel's settings over the daemon.
+///
+/// The daemon validates, writes `config.toml` atomically (keeping comments)
+/// and restarts itself so the change applies. A rejected value leaves both the
+/// file and the running daemon untouched.
+/// `scribe copy-last` / `scribe paste-last`: the newest history entry, copied
+/// or pasted once. This is the panel's action path and a recovery tool when a
+/// session's text did not land.
+fn last_transcript_command(paste: bool) -> ExitCode {
+    use scribe::inject::{OmarchyPaste, PasteSink};
+
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (config, _warnings, _error) = Config::load_or_default(&paths.config_file);
+    let (history, warnings) = scribe::history::History::open(paths.history_file());
+    for warning in warnings {
+        eprintln!("scribe: {warning}");
+    }
+    let Some(entry) = history.entries().last() else {
+        eprintln!("scribe: no transcript in the history yet");
+        return ExitCode::FAILURE;
+    };
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let sink = OmarchyPaste::new(&config);
+    let result = if paste {
+        runtime.block_on(sink.paste(&entry.text))
+    } else {
+        runtime.block_on(sink.copy(&entry.text))
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn settings_command(args: impl Iterator<Item = String>) -> ExitCode {
+    let mut rest: Vec<String> = args.collect();
+    if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
+        println!("{SETTINGS_USAGE}");
+        return ExitCode::SUCCESS;
+    }
+
+    let json = rest.iter().any(|arg| arg == "--json");
+    rest.retain(|arg| arg != "--json");
+
+    let request = match rest.first().map(String::as_str) {
+        None | Some("get") => {
+            if rest.len() > 1 {
+                eprintln!("scribe: settings takes no arguments after `get`");
+                eprintln!("{SETTINGS_USAGE}");
+                return ExitCode::from(2);
+            }
+            ipc::Request::new(Command::SettingsGet)
+        }
+        Some("set") => {
+            let pairs = &rest[1..];
+            if pairs.is_empty() || pairs.len() % 2 != 0 {
+                eprintln!("scribe: settings set needs key/value pairs");
+                eprintln!("{SETTINGS_USAGE}");
+                return ExitCode::from(2);
+            }
+            let mut changes = std::collections::BTreeMap::new();
+            for pair in pairs.chunks(2) {
+                changes.insert(pair[0].clone(), pair[1].clone());
+            }
+            ipc::Request::settings_set(changes)
+        }
+        Some(other) => {
+            eprintln!("scribe: unknown settings argument `{other}`");
+            eprintln!("{SETTINGS_USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let socket = match ipc::socket_path(&paths) {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match current_runtime() {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match runtime.block_on(cli::send(&socket, &request)) {
+        Ok(response) if response.ok => {
+            if let Some(settings) = &response.settings {
+                println!("{}", cli::render_settings(settings, json));
+            }
+            if let Some(note) = &response.note {
+                eprintln!("scribe: {note}");
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(response) => {
+            eprintln!(
+                "scribe: {}",
+                response
+                    .error
+                    .unwrap_or_else(|| "the daemon refused the request".to_string())
+            );
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            if matches!(error, IpcError::NotRunning) {
+                eprintln!("{}", ipc::NOT_RUNNING);
+            } else {
+                eprintln!("scribe: {error}");
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
 const HISTORY_USAGE: &str = "Usage: scribe history [--json] [--limit N]\n\

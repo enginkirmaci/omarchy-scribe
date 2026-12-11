@@ -1228,28 +1228,43 @@ text editor.
 
 **Acceptance criteria:**
 - [ ] Panel actions: toggle recording, copy last transcript, re-paste it
-      (deferred injection), open settings.
-- [ ] Settings: model, language, commit strategy, VAD threshold, injection
-      mode, OSD, tones; read via IPC `settings_get`, written via
-      `settings_set` with validation and an atomic `toml_edit` write that keeps
-      comments.
-- [ ] Invalid values are rejected with a visible message; a failed write does
-      not change the running config.
-- [ ] The key is never displayed; the panel shows only "key present / missing".
-- [ ] Follows the theme and the desktop text scale; animations under 300 ms
-      and disabled with Omarchy's animation toggle.
-- [ ] Tests cover settings round-trip, invalid values, atomic write and comment
+      (deferred injection), open settings. The commands exist
+      (`scribe toggle`, `copy-last`, `paste-last`); the card that calls them is
+      the remaining UI work.
+- [x] Settings: model, language, commit strategy, VAD threshold, injection
+      mode, OSD, tones; read via IPC `settings_get`, written via `settings_set`
+      with validation and an atomic `toml_edit` write that keeps comments.
+      A saved change restarts the user unit so it applies; `settings_set` is
+      refused while a dictation is running.
+- [x] Invalid values are rejected with a visible message; a failed write does
+      not change the running config. The daemon returns one sentence naming the
+      accepted values, and its in-memory config is only replaced after a
+      successful write.
+- [x] The key is never displayed; the settings payload carries only
+      `key_present` and no code path can put the key in it.
+- [ ] The card follows the theme and the desktop text scale; animations under
+      300 ms and disabled with Omarchy's animation toggle.
+- [x] Tests cover settings round-trip, invalid values, atomic write and comment
       preservation.
 
 **Verification:**
-- [ ] `cargo test settings ipc`
+- [x] `cargo test settings ipc`: 6 integration tests in `tests/settings.rs`,
+      4 unit tests in `src/settings.rs`, and a daemon-socket test that writes
+      through `settings_set` and reads the file back.
 - [ ] `omarchy agent look plugin share/panel --set …` for each state; manual
-      round-trip from the panel to the file.
+      round-trip from the card to the file.
 
 **Files likely touched:** `share/panel/Panel.qml`, `share/panel/BarWidget.qml`,
 `src/ipc.rs`, `src/config.rs`, `share/panel/i18n/en.json`
 
 **Notes:** No settings window, per the spec; the popup is the settings.
+Implemented 2026-12-11: `src/settings.rs` owns the seven editable keys and the
+only validation rules; `settings_get`/`settings_set` are protocol commands with
+a `settings` payload and an optional human `note`; `scribe settings` and
+`scribe settings set key value` are the CLI; `copy-last`/`paste-last` read the
+newest history entry. The daemon's restart is opt-in on the
+`SettingsSource` so tests never touch the machine's unit. The QML card is not
+written yet.
 
 ---
 

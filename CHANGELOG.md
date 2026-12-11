@@ -7,6 +7,11 @@
   level, in the spirit of Hex's dot scope. It is used when the plugin is
   installed and enabled, falls back to `omarchy osd` otherwise, and turns off
   with `osd = false`. See [docs/hud.md](docs/hud.md).
+- Phase B settings: `scribe settings [--json]` and `settings set <key> <value>`
+  over the daemon socket, validated against the documented values and written
+  atomically with `toml_edit` so comments survive; a saved change restarts the
+  daemon to apply it. `scribe copy-last` and `paste-last` act on the newest
+  history entry.
 - Phase B history: each finished dictation is appended to
   `~/.local/share/omarchy-scribe/history.json` (0600, atomic rename, 30 days or
   1,000 entries), with `scribe history [search|clear]` and a `doctor` check.

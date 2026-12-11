@@ -8,6 +8,38 @@ pub async fn request(path: &Path, command: Command) -> Result<Response, IpcError
     ipc::request(path, command).await
 }
 
+pub async fn send(path: &Path, request: &crate::ipc::Request) -> Result<Response, IpcError> {
+    ipc::send(path, request).await
+}
+
+/// Render a settings snapshot for the CLI. The key itself is never available
+/// to this function, only whether one is present.
+pub fn render_settings(settings: &crate::settings::SettingsSnapshot, json: bool) -> String {
+    if json {
+        return serde_json::to_string(settings).unwrap_or_else(|_| "{}".to_string());
+    }
+    let key = if settings.key_present {
+        "present"
+    } else {
+        "missing"
+    };
+    [
+        format!("config: {}", settings.path),
+        format!("model: {}", settings.model),
+        format!("language: {}", settings.language),
+        format!("commit: {}", settings.commit),
+        format!(
+            "vad_silence_threshold_secs: {}",
+            settings.vad_silence_threshold_secs
+        ),
+        format!("inject: {}", settings.inject),
+        format!("osd: {}", settings.osd),
+        format!("tones: {}", settings.tones),
+        format!("key: {key}"),
+    ]
+    .join("\n")
+}
+
 pub fn render_status(status: &StatusSnapshot, json: bool) -> String {
     if json {
         return serde_json::to_string(status).unwrap_or_else(|_| "{}".to_string());

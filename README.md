@@ -198,6 +198,9 @@ reports that without editing it.
 | `scribe history [--json] [--limit N]` | The last dictations from `history.json`, newest first (`--limit 0` for all). |
 | `scribe history search <text> [--json]` | Search the history text; `İ/ı` and `I/i` are folded together. |
 | `scribe history clear --yes` | Empty the history file. |
+| `scribe settings [--json]` | The settings the panel edits, read from the running daemon. |
+| `scribe settings set <key> <value>` | Validate and save one or more settings; the daemon restarts to apply them. |
+| `scribe copy-last` / `scribe paste-last` | Copy or paste the newest transcript once, from the history file. |
 | `scribe quit` | Ask the running daemon to exit. |
 
 Each finished dictation is appended to

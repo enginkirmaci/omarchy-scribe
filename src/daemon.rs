@@ -20,6 +20,7 @@ use crate::realtime::RealtimeSettings;
 use crate::session::{
     Phase, Pump, PwRecordFactory, RealtimeConnector, Session, SessionConfig, SessionControl,
 };
+use crate::settings::{self, SettingsSnapshot, SettingsSource};
 
 #[derive(Debug, Error)]
 pub enum DaemonError {
@@ -41,6 +42,11 @@ pub struct Daemon<S: SessionControl> {
     live: LiveStatus,
     commands: mpsc::Receiver<Incoming>,
     command_tx: mpsc::Sender<Incoming>,
+    /// `None` in a bare daemon (tests); the panel's settings need it.
+    settings: Option<SettingsSource>,
+    /// The config the daemon started with, refreshed after a successful write
+    /// so a second read shows what was saved (the restart is what applies it).
+    config: Config,
 }
 
 impl<S: SessionControl + Send + 'static> Daemon<S> {
@@ -54,7 +60,18 @@ impl<S: SessionControl + Send + 'static> Daemon<S> {
             live,
             commands,
             command_tx,
+            settings: None,
+            config: Config::default(),
         })
+    }
+
+    /// Make the panel's settings available over IPC. The config is the one the
+    /// daemon started with; `settings_set` updates this copy and restarts the
+    /// unit so the new file takes effect.
+    pub fn with_settings(mut self, source: SettingsSource, config: Config) -> Self {
+        self.settings = Some(source);
+        self.config = config;
+        self
     }
 
     pub async fn run(mut self) -> Result<(), DaemonError> {
@@ -114,6 +131,7 @@ impl<S: SessionControl + Send + 'static> Daemon<S> {
     async fn handle(&mut self, incoming: Incoming) -> Result<bool, DaemonError> {
         let reply = incoming.reply;
         let command = incoming.request.command;
+        let changes = incoming.request.settings;
         let (shutdown, response) = match command {
             Command::Status => (false, Response::ok(self.status())),
             Command::Quit => (true, Response::ok(self.status())),
@@ -126,6 +144,8 @@ impl<S: SessionControl + Send + 'static> Daemon<S> {
                 }
             }
             Command::Stop => (false, self.stop().await),
+            Command::SettingsGet => (false, self.settings_get()),
+            Command::SettingsSet => (false, self.settings_set(changes)),
         };
         let _ = reply.send(response);
         Ok(shutdown)
@@ -148,12 +168,75 @@ impl<S: SessionControl + Send + 'static> Daemon<S> {
     fn status(&self) -> StatusSnapshot {
         StatusSnapshot::new(&self.session.status(), &self.live)
     }
+
+    fn settings_get(&self) -> Response {
+        let Some(source) = &self.settings else {
+            return Response::error("settings are not available in this daemon");
+        };
+        let snapshot =
+            SettingsSnapshot::from_config(&self.config, &source.config_path, source.key_present);
+        Response::settings(snapshot, None)
+    }
+
+    /// Validate and write the config, then restart the unit so the change
+    /// takes effect. Refused while a dictation is in flight: a restart would
+    /// cut it off.
+    fn settings_set(
+        &mut self,
+        changes: Option<std::collections::BTreeMap<String, String>>,
+    ) -> Response {
+        let Some(source) = &self.settings else {
+            return Response::error("settings are not available in this daemon");
+        };
+        if self.session.phase() != Phase::Idle {
+            return Response::error("stop the current dictation before changing settings");
+        }
+        let Some(changes) = changes else {
+            return Response::error("settings_set needs at least one value");
+        };
+
+        match settings::apply(&source.config_path, &changes) {
+            Ok(config) => {
+                self.config = config;
+                let snapshot = SettingsSnapshot::from_config(
+                    &self.config,
+                    &source.config_path,
+                    source.key_present,
+                );
+                if source.restart {
+                    schedule_restart();
+                }
+                Response::settings(
+                    snapshot,
+                    Some(if source.restart {
+                        "saved; the daemon restarts to apply it".to_string()
+                    } else {
+                        "saved; restart the daemon to apply it".to_string()
+                    }),
+                )
+            }
+            Err(error) => Response::error(error.to_string()),
+        }
+    }
 }
 
 impl<S: SessionControl> Drop for Daemon<S> {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.path);
     }
+}
+
+/// Restart the user unit shortly after the reply is written, so the new
+/// config is loaded. Best effort: a daemon started outside systemd keeps
+/// running with the old config and the reply says the change was saved.
+fn schedule_restart() {
+    tokio::spawn(async {
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+        let _ = tokio::process::Command::new("systemctl")
+            .args(["--user", "try-restart", "omarchy-scribe"])
+            .status()
+            .await;
+    });
 }
 
 async fn serve_client(stream: UnixStream, commands: mpsc::Sender<Incoming>) {

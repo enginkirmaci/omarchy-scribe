@@ -4,6 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -11,6 +13,7 @@ use tokio::net::{UnixListener, UnixStream};
 
 use crate::paths::Paths;
 use crate::session::Snapshot;
+use crate::settings::SettingsSnapshot;
 
 pub const PROTOCOL_VERSION: u32 = 1;
 pub const SOCKET_DIR: &str = "omarchy-scribe";
@@ -28,12 +31,17 @@ pub enum Command {
     Stop,
     Status,
     Quit,
+    SettingsGet,
+    SettingsSet,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     pub version: u32,
     pub command: Command,
+    /// `settings_set` only: the values to change, keyed by config key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<BTreeMap<String, String>>,
 }
 
 impl Request {
@@ -41,6 +49,16 @@ impl Request {
         Self {
             version: PROTOCOL_VERSION,
             command,
+            settings: None,
+        }
+    }
+
+    /// A `settings_set` request: one or more key/value pairs.
+    pub fn settings_set(changes: BTreeMap<String, String>) -> Self {
+        Self {
+            version: PROTOCOL_VERSION,
+            command: Command::SettingsSet,
+            settings: Some(changes),
         }
     }
 }
@@ -86,7 +104,7 @@ fn duration_ms(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub version: u32,
     pub ok: bool,
@@ -94,6 +112,12 @@ pub struct Response {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusSnapshot>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<SettingsSnapshot>,
+    /// A sentence for the human, never a key or transcript: what happened,
+    /// or what to do next.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 impl Response {
@@ -103,6 +127,20 @@ impl Response {
             ok: true,
             error: None,
             status: Some(status),
+            settings: None,
+            note: None,
+        }
+    }
+
+    /// A successful `settings_get`/`settings_set`.
+    pub fn settings(settings: SettingsSnapshot, note: Option<String>) -> Self {
+        Self {
+            version: PROTOCOL_VERSION,
+            ok: true,
+            error: None,
+            status: None,
+            settings: Some(settings),
+            note,
         }
     }
 
@@ -112,6 +150,8 @@ impl Response {
             ok: false,
             error: Some(message.into()),
             status: None,
+            settings: None,
+            note: None,
         }
     }
 }
@@ -170,6 +210,11 @@ pub async fn prepare_listener(path: &Path) -> Result<UnixListener, IpcError> {
 }
 
 pub async fn request(path: &Path, command: Command) -> Result<Response, IpcError> {
+    send(path, &Request::new(command)).await
+}
+
+/// Send an arbitrary request; `settings_set` needs a body.
+pub async fn send(path: &Path, request: &Request) -> Result<Response, IpcError> {
     let stream = match UnixStream::connect(path).await {
         Ok(stream) => stream,
         Err(error)
@@ -185,7 +230,7 @@ pub async fn request(path: &Path, command: Command) -> Result<Response, IpcError
 
     let exchange = async {
         let mut stream = stream;
-        let line = serde_json::to_string(&Request::new(command))
+        let line = serde_json::to_string(request)
             .map_err(|error| IpcError::Protocol(error.to_string()))?;
         stream
             .write_all(line.as_bytes())
