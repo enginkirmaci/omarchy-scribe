@@ -455,10 +455,21 @@ decision for Phase B, not a rescue path for Phase A.
       explicit `transcribe` output and `status`.
 
 ### Checkpoint D — after T17
-- [ ] `scribe toggle` reaches the daemon; `status --json` follows `recording →
+- [x] `scribe toggle` reaches the daemon; `status --json` follows `recording →
       finalising → idle`; the addon probe reports the focused window.
-- [ ] `doctor` explains a missing key, a 0644 key and a stopped service on a
+      Evidence: the owner's Right Alt hold pair produced a real transcript on
+      2026-12-11 (Checkpoint E), the card and the CLI read `status --json`
+      through all phases, and `doctor`'s `addon_probe` answers `CommitString
+      false (no focused text input)` with no text field focused and true while
+      a field has it. Not repeated live with a fresh recording; the phase
+      transitions are covered by `cargo test daemon session`.
+- [x] `doctor` explains a missing key, a 0644 key and a stopped service on a
       temporary `HOME`.
+      On 2026-12-11 in `/tmp/doctor-check`: no key → `fail key_present` and
+      "write the key to …/api-key with mode 600, set ELEVENLABS_API_KEY, or run
+      the Scribe installer"; a 0644 key → `warn key_permissions` with "mode 644
+      is readable by group/other; use 0600"; no daemon → `fail daemon_status`
+      and `fail daemon_socket` with the unit hint.
 - [x] A killed network keeps the WAV; `retry-last` is covered by the recovery
       suite (`cargo test recovery`, 25 integration tests).
 
