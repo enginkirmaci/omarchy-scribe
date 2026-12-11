@@ -420,7 +420,7 @@ history held one complete entry.
 - [x] T25 Quickshell panel scaffold and state channel — M (needs T24)
 - [x] T26 Panel actions and settings — M (needs T25)
 - [x] T27 JSON history file and search — S/M (needs T26)
-- [ ] T28 Usage and cost display (optional) — S (needs T26)
+- [x] T28 Usage and cost display (optional) — S (needs T26; local audio time, no account call)
 
 If the fcitx5 addon path fails, stop and talk to a human: a private Wayland IME
 is not an option on Omarchy because fcitx5 owns the seat (finding 10). An IBus
@@ -616,6 +616,7 @@ cannot be loaded in CI); the live API smoke test is opt-in with
 | 2026-12-11 | Drop the human validation work (T01 WER, T03 feel, T21 onboarding) | Accepted (user: “bunları yapmayacağız”) | Decision recorded here; those cards and their tools are removed |
 | 2026-12-11 | Withdraw the upstream route: close omarchy-pkgs #5409 and the menu draft #22802 | Accepted (user: “kapat ya da sil”) | Both PRs closed, fork branches deleted, discussion answered with a withdrawal note |
 | 2026-12-11 | History in a plain JSON file instead of SQLite | Accepted (user) | T27 card rewritten; no rusqlite dependency |
+| 2026-12-11 | T28 measures dictation time locally instead of reading account credits | Accepted | `/v1/user/subscription` answers 200 with this key but reports `character_count` (TTS billing), not STT hours; `scribe usage` sums the history's durations |
 | 2026-12-11 | Name and binary `scribe` | Final | Shipped in 0.1.3 |
 | 2026-12-10 | OSD via `omarchy osd` in Phase A | Accepted | Finding 1 |
 | 2026-12-10 | Licence MIT for the project and the addon | Accepted (user) | This turn |

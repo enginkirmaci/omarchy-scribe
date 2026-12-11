@@ -19,6 +19,7 @@
   "panel.tones": "Tones",
   "panel.settings": "Settings",
   "panel.search": "Search history",
+  "panel.usage": "This month: %1",
   "panel.noHistory": "No dictations yet",
   "panel.noMatches": "Nothing matches",
   "panel.clear": "Clear",

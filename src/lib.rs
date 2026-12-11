@@ -24,6 +24,7 @@ pub mod spool;
 pub mod status;
 pub mod tones;
 pub mod transcribe;
+pub mod usage;
 
 /// The package version, used by `scribe --version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -29,6 +29,9 @@ BarWidget {
   property var settings: null
   // `scribe history --json` output as parsed, newest first; History filters it.
   property var historyEntries: []
+  // "This month: 2 min 14 s", from `scribe usage --json`; empty when the month
+  // has no dictations yet.
+  property string usageText: ""
   // Two-step clear: the first press arms, the second one clears.
   property bool clearArmed: false
   property string feedback: ""
@@ -54,6 +57,7 @@ BarWidget {
     feedbackError = false
     refreshSettings()
     refreshHistory()
+    refreshUsage()
   }
 
   function say(text, isError) {
@@ -69,6 +73,35 @@ BarWidget {
   function refreshHistory() {
     if (historyProcess.running) return
     historyProcess.running = true
+  }
+
+  function refreshUsage() {
+    if (usageProcess.running) return
+    usageProcess.running = true
+  }
+
+  function applyUsage(raw) {
+    var duration = 0
+    try {
+      var data = JSON.parse(String(raw || "{}"))
+      if (data && data.month) duration = Number(data.month.duration_ms || 0)
+    } catch (error) {
+      duration = 0
+    }
+    usageText = duration > 0 ? strings.t("panel.usage").arg(root.span(duration)) : ""
+  }
+
+  // The daemon's `usage::span`, in QML: seconds below a minute, then minutes,
+  // then hours with the minutes that matter.
+  function span(ms) {
+    var total = Math.floor(Number(ms || 0) / 1000)
+    if (total < 60) return total + " s"
+    var minutes = Math.floor(total / 60)
+    var seconds = total % 60
+    if (minutes < 60) return seconds === 0 ? minutes + " min" : minutes + " min " + seconds + " s"
+    var hours = Math.floor(minutes / 60)
+    var rest = minutes % 60
+    return rest === 0 ? hours + " h" : hours + " h " + rest + " min"
   }
 
   function applySettings(raw) {
@@ -334,6 +367,20 @@ BarWidget {
   }
 
   Process {
+    id: usageProcess
+    command: ["scribe", "usage", "--json"]
+    stdout: StdioCollector {
+      id: usageOutput
+      waitForEnd: true
+      onStreamFinished: root.applyUsage(usageOutput.text)
+    }
+    stderr: StdioCollector {}
+    onExited: function(exitCode) {
+      if (exitCode !== 0) root.usageText = ""
+    }
+  }
+
+  Process {
     id: setProcess
     stdout: StdioCollector {
       id: setOutput
@@ -481,6 +528,18 @@ BarWidget {
         opacity: root.settings && root.settings.key_present ? 0.7 : 1
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        width: parent.width
+        visible: root.usageText !== ""
+        textFormat: Text.PlainText
+        text: root.usageText
+        color: Commons.Color.popups.text
+        opacity: 0.55
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        elide: Text.ElideRight
       }
 
       Row {

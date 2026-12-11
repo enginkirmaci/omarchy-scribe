@@ -19,6 +19,7 @@
   "panel.tones": "Signaler",
   "panel.settings": "Indstillinger",
   "panel.search": "Søg i historikken",
+  "panel.usage": "Denne måned: %1",
   "panel.noHistory": "Ingen dikteringer endnu",
   "panel.noMatches": "Intet matcher",
   "panel.clear": "Ryd",

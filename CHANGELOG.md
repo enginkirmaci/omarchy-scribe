@@ -27,6 +27,10 @@
   `~/.local/share/omarchy-scribe/history.json` (0600, atomic rename, 30 days or
   1,000 entries), with `scribe history [search|clear]` and a `doctor` check.
   `history = false` disables it. No SQLite dependency.
+- `scribe usage [--json]` sums the stored durations for this month (UTC) and
+  all time, and the card shows the month under the key line. It is a local
+  sum, not an account call: ElevenLabs' account endpoint reports character
+  credits (text-to-speech billing), which does not describe dictation hours.
 - The upstream route is withdrawn: the `omarchy-pkgs` recipe, the menu patch
   and both public PRs were closed on 2026-12-11. The release tarball plus
   `bin/install` is the supported install, and the README documents it.

@@ -332,6 +332,29 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m as u32, d as u32)
 }
 
+/// Howard Hinnant's `days_from_civil`, the inverse of [`civil_from_days`].
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let mp = if m > 2 { m - 3 } else { m + 9 };
+    let doy = (153 * mp + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The first instant of the UTC month that `ms` falls in, epoch milliseconds.
+///
+/// Usage is reported per calendar month; UTC keeps the window independent of
+/// the reader's timezone, the same clock the stored timestamps use.
+pub fn month_start(ms: u64) -> u64 {
+    let days = (ms / 1_000 / 86_400) as i64;
+    let (year, month, _) = civil_from_days(days);
+    let start = days_from_civil(year, month, 1);
+    (start.max(0) as u64) * 86_400_000
+}
+
 /// One line for the human CLI: date, model, duration, then the text with
 /// whitespace collapsed.
 pub fn render_line(entry: &Entry) -> String {

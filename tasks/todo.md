@@ -1353,22 +1353,40 @@ shell renders them with `new Date(ms)` and `jq` compares them without parsing.
 this month, only if the account endpoint works with a transcription-scoped key.
 
 **Acceptance criteria:**
-- [ ] `scribe usage` calls the account/usage endpoint with a 10 s timeout and
-      caches for 15 minutes; it never fails a dictation.
-- [ ] The panel shows hours transcribed or credits this month when available
-      and hides the section silently on 401/403.
-- [ ] `--json` output exists for agents; README/privacy notes what is sent.
-- [ ] Decision recorded in the plan's Decisions log either way.
+- [x] `scribe usage [--json]` sums the `duration_ms` of this UTC month and of
+      all time from `history.json`; no network call, no key, no cache, and a
+      missing or empty file is "no dictations yet" rather than an error.
+- [x] The panel shows `This month: 2 min 14 s` under the key line and hides the
+      line when the month has no dictations. There is no 401/403 case because
+      no account endpoint is called (see the decision).
+- [x] `--json` output exists for agents; README says what the number is and is
+      not (audio time, not ElevenLabs character credits).
+- [x] Decision recorded in the plan's Decisions log: measure locally instead of
+      reading the account, because the account endpoint reports character
+      credits (TTS billing) while dictation is billed per audio hour.
 
 **Verification:**
-- [ ] `cargo test usage` with a local server for success and refusal.
-- [ ] Manual against the real key; confirm the panel hides on refusal.
+- [x] `cargo test usage`: 6 unit tests in `src/usage.rs` (month window, spans,
+      takes, JSON) and 5 in `tests/usage.rs` (this month and all time, JSON,
+      empty file, missing file, bad argument).
+- [x] Manual on 2026-12-11: `scribe usage` printed `this month (UTC): 2 min 14 s
+      in 1 take` for a seeded entry, and the live card showed
+      `This month: 2 min 14 s`. The seeded file was removed afterwards.
+- [x] The account endpoint was probed with the real key: `/v1/user/subscription`
+      answers 200 and returns only `character_count`/`character_limit` (301 of
+      10,000 on this account), which is character billing, so it is not shown
+      as dictation usage.
 
 **Files likely touched:** `src/usage.rs`, `share/panel/Usage.qml`,
 `tests/usage.rs`
 
 **Notes:** Scoped keys may refuse account endpoints; hiding is the correct
-outcome, not an error.
+outcome, not an error — and it turned out no account call is wanted at all.
+Implemented as `src/usage.rs` (`Window`, `Report`, `span`), `scribe usage` in
+`src/main.rs`, `history::month_start` for the UTC month boundary, and a line in
+the card computed from `scribe usage --json`. The panel component this card
+expected (`Usage.qml`) was not needed: the card already loads the history, so
+one more small read is enough.
 
 ---
 

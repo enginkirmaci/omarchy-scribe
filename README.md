@@ -210,9 +210,10 @@ reports that without editing it.
 | `scribe history [--json] [--limit N]` | The last dictations from `history.json`, newest first (`--limit 0` for all). |
 | `scribe history search <text> [--json]` | Search the history text; `İ/ı` and `I/i` are folded together. |
 | `scribe history clear --yes` | Empty the history file. |
+| `scribe usage [--json]` | Audio dictated this month (UTC) and all time, summed from the history — no network call. |
 | `scribe settings [--json]` | The settings the panel edits, read from the running daemon. |
 | `scribe settings set <key> <value>` | Validate and save one or more settings; the daemon restarts to apply them. |
-| `scribe copy-last` / `scribe paste-last` | Copy or paste the newest transcript once, from the history file. |
+| `scribe copy-last` / `paste-last [--id <entry>]` | Copy or paste one history entry once; without `--id`, the newest. |
 | `scribe quit` | Ask the running daemon to exit. |
 
 Each finished dictation is appended to
@@ -221,6 +222,12 @@ text, model, language and timestamps. It keeps 30 days or 1,000 entries by
 default (`history`, `history_retention_days`, `history_retention_entries` in
 [docs/configuration.md](docs/configuration.md)); `scribe history clear --yes`
 removes it, and no audio path is ever written there.
+
+**How much have I dictated?** `scribe usage` sums the stored durations for
+this month (UTC) and all time, and the card shows the month under the key
+line. It makes no network call: ElevenLabs' account endpoint reports
+character credits, which is text-to-speech billing, while dictation is billed
+per audio hour, so a credits figure would not describe what you dictated.
 
 ## How text reaches the app
 

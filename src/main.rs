@@ -32,6 +32,7 @@ fn main() -> ExitCode {
                  \x20      scribe settings [--json] | settings set <key> <value> ...\n\
                  \x20      scribe history search <text> [--json]\n\
                  \x20      scribe history clear --yes\n\
+                 \x20      scribe usage [--json]\n\
                  \x20      scribe copy-last|paste-last [--id <entry>]\n\
                  \x20      scribe transcribe --file <wav> [--mode batch|realtime]\n\
                  \x20             [--json] [--events] [--pace realtime|none]\n\n\
@@ -61,6 +62,7 @@ fn main() -> ExitCode {
         Some("verify-key") => verify_key_command(),
         Some("config") => config_command(args),
         Some("history") => history_command(args),
+        Some("usage") => usage_command(args),
         Some("settings") => settings_command(args),
         Some("copy-last") => last_transcript_command(false, args),
         Some("paste-last") => last_transcript_command(true, args),
@@ -690,6 +692,57 @@ fn print_entries(entries: &[&scribe::history::Entry], limit: usize, json: bool) 
     for entry in selected {
         println!("{}", scribe::history::render_line(entry));
     }
+}
+
+const USAGE_USAGE: &str = "Usage: scribe usage [--json]\n\
+       \n\
+       Audio in the history file: this month (UTC) and all time. No network\n\
+       call and no key — the account endpoint reports character credits, not\n\
+       dictation hours, so this is measured from what was actually dictated.";
+
+/// `scribe usage`: how much was dictated, from the local history.
+fn usage_command(args: impl Iterator<Item = String>) -> ExitCode {
+    let mut json = false;
+    for arg in args {
+        match arg.as_str() {
+            "--json" => json = true,
+            "--help" | "-h" => {
+                println!("{USAGE_USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            other => {
+                eprintln!("scribe: unknown usage argument `{other}`");
+                eprintln!("{USAGE_USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let env = Env::from_process();
+    let paths = match Paths::discover(&env) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("scribe: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let (history, warnings) = scribe::history::History::open(paths.history_file());
+    for warning in warnings {
+        eprintln!("scribe: {warning}");
+    }
+    let report = scribe::usage::Report::from_entries(history.entries(), scribe::history::now_ms());
+    if json {
+        match report.to_json() {
+            Ok(text) => println!("{text}"),
+            Err(error) => {
+                eprintln!("scribe: cannot render the usage: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        println!("{}", report.render());
+    }
+    ExitCode::SUCCESS
 }
 
 fn config_command(mut args: impl Iterator<Item = String>) -> ExitCode {
