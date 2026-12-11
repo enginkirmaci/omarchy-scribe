@@ -1111,8 +1111,8 @@ and recover from the common failures without asking anyone.
 - [x] `docs/troubleshooting.md` mirrors `scribe doctor` checks with fixes,
       including fcitx5 not running, the addon not loaded, and restarting
       fcitx5 after an upgrade.
-- [x] `CHANGELOG.md` has 0.1.0–0.1.3; README links to the plan and points at
-      the v0.1.3 release.
+- [x] `CHANGELOG.md` has 0.1.0–0.2.0; README links to the plan and points at
+      the v0.2.0 release.
 - [x] The README's build, addon and diagnostics commands run as written on a
       temporary `HOME`.
       On 2026-12-11 the v0.1.3 tarball was unpacked into `/tmp`, built with
@@ -1394,7 +1394,10 @@ one more small read is enough.
 
 | Task | Date | Commit | Notes |
 |---|---|---|---|
-| | | | |
+| T25 | 2026-12-11 | `34086c7` and the panel scaffold commits | Bar widget, state channel and the animated HUD |
+| T26 | 2026-12-11 | `3441115`, `1c3c307` | Settings over the socket and the card behind the bar icon |
+| T27 | 2026-12-11 | `3b9e49c`, `577c642` | JSON history, search, then the card's list and re-paste |
+| T28 | 2026-12-11 | `9095cf5` | Usage measured from the history, not from account credits |
 
 ## Gate records
 

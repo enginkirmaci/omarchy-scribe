@@ -1,15 +1,15 @@
 #!/bin/bash
 # Build the release tarball for a tag: tracked sources plus vendored crates, so
-# the PKGBUILD can build with --offline and no network.
+# a user can build from it with `CARGO_NET_OFFLINE=true` and no network.
 #
 # Usage: tools/package-release [version]
 #
 # The version defaults to Cargo.toml. The output is
 # dist/omarchy-scribe-<version>.tar.gz and its sha256, both reproducible:
 # git archive picks the sources, the tarball is sorted with a fixed mtime
-# (SOURCE_DATE_EPOCH, defaulting to the commit time) and gzip runs with -n.
-# Re-running on the same commit must print the same checksum; the recipe pins
-# that value.
+# (SOURCE_DATE_EPOCH) and gzip runs with -n. Re-running on the same commit must
+# print the same checksum, and a rebuild from the tag must match the published
+# SHA256SUMS.
 #
 # This script is also what .github/workflows/release.yml runs.
 set -euo pipefail
@@ -31,9 +31,10 @@ fi
     exit 1
 }
 
-# Fixed per release: a later commit must not change the tarball checksum, so the
-# recipe can pin it before the tag exists. Bump with the version. 1796947200 is
-# 2026-12-11T00:00:00Z, the 0.1.x date in CHANGELOG.md.
+# Fixed per release: a later commit must not change the tarball checksum, so a
+# checksum can be pinned before the tag exists. Bump it when the release date
+# changes. 1796947200 is 2026-12-11T00:00:00Z, the date of 0.1.0 and 0.2.0 in
+# CHANGELOG.md.
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1796947200}
 export SOURCE_DATE_EPOCH
 

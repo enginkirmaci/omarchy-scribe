@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-11
+
+Phase B, the surface: the shell plugin draws the dictation card and a bar card
+that shows the history, changes the settings and re-pastes what was said.
 
 - The dictation card can now be Scribe's own animated HUD: the shell plugin
   draws the stock OSD footprint with a pearl braid that follows the microphone

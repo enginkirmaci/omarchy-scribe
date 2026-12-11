@@ -3,14 +3,15 @@
 Omarchy-native dictation on top of ElevenLabs Scribe: toggle to record, words
 land at the cursor while you speak, state shown in the Omarchy shell.
 
-**Status:** Phase A is complete and v0.1.3 is the current release: the Rust
-daemon, PipeWire capture, the ElevenLabs Realtime client, the MIT fcitx5 addon,
-the injection router, the recording spool and `retry-last`, `scribe doctor`, the
-systemd unit, the Omarchy adapter, key onboarding and backend removal/restore
-are implemented and tested. A Phase B bar-widget preview and its daemon state
-channel are present; panel actions, settings and history are next. There is no
-package-manager recipe and no upstream submission: the release tarball plus
-`bin/install` is the supported path. The direction and MVP are in
+**Status:** v0.2.0 is the current release. Phase A — the Rust daemon, PipeWire
+capture, the ElevenLabs Realtime client, the MIT fcitx5 addon, the injection
+router, the recording spool and `retry-last`, `scribe doctor`, the systemd
+unit, the Omarchy adapter, key onboarding and backend removal/restore — and
+Phase B — the animated HUD, the bar card with its actions, the seven settings,
+the JSON history with search and re-paste, and `scribe usage` — are implemented
+and tested. There is no package-manager recipe and no upstream submission: the
+release tarball plus `bin/install` is the supported path. The direction and MVP
+are in
 [docs/ideas/scribe.md](docs/ideas/scribe.md); the implementation plan and task
 list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
 [CHANGELOG.md](CHANGELOG.md) records what has shipped.
@@ -69,13 +70,13 @@ Two lines that matter:
 
 ### Release tarball
 
-The [v0.1.3 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.1.3)
+The [v0.2.0 tarball](https://github.com/enginkirmaci/omarchy-scribe/releases/tag/v0.2.0)
 builds offline: the crates are vendored, so `cargo` needs no network. You need
 the Rust toolchain named in `rust-toolchain.toml`, CMake and the fcitx5 headers.
 
 ```bash
-tar xf omarchy-scribe-0.1.3.tar.gz
-cd omarchy-scribe-0.1.3
+tar xf omarchy-scribe-0.2.0.tar.gz
+cd omarchy-scribe-0.2.0
 
 # Live typing: the addon is a system file, so this step needs sudo.
 cmake -S addon -B build/addon -DCMAKE_BUILD_TYPE=Release \
