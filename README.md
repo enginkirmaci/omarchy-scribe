@@ -31,12 +31,12 @@ list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
   OSD states, tones and a `doctor`.
 - **A bar widget and its card.** A small microphone/loading/error mark shows
   the current phase and the last transcript in its tooltip. Click it for a
-  card with Start/Stop, Copy and Paste, and the seven settings (injection,
-  commit, model, language, silence threshold, on-screen card, tones); each
-  change goes through the daemon, which validates it, rewrites the config and
-  restarts to apply it. The daemon pushes state; the widget falls back to one
-  status read on load and every 15 s so a dead daemon becomes "not running"
-  instead of stale text.
+  card with Start/Stop, Copy and Paste, the dictation history and, behind a
+  Settings header, the seven settings (injection, commit, model, language,
+  silence threshold, on-screen card, tones); each change goes through the
+  daemon, which validates it, rewrites the config and restarts to apply it.
+  The daemon pushes state; the widget falls back to one status read on load
+  and every 15 s so a dead daemon becomes "not running" instead of stale text.
 - **An animated HUD.** The same plugin draws the dictation card itself: the
   microphone becomes a pearl braid that follows the voice, with the partial
   tail, transcribing, done and error states in the stock OSD's colours and
@@ -153,6 +153,14 @@ The widget shows a microphone when Scribe is ready (dim when the daemon is not
 running), the urgent microphone while recording, a loading glyph while
 finalising and an alert glyph on error. Its tooltip is the last transcript,
 bounded and plain text (the bar's tooltip sink is `Text.PlainText`).
+
+The card is a keyboard panel: its search line takes the keyboard when it opens,
+so typing filters the history, Up and Down move the cursor, Return pastes the
+cursored entry and Escape closes the card. A row pastes that entry into the
+window you were in; the card closes first so the text lands in the right place.
+Clear asks once ("This removes N entries.") before it empties the file. The
+settings sit behind a Settings header because the history is what the card is
+opened for.
 
 The same plugin carries the animated dictation card, so `--panel` installs both
 surfaces. While recording, the card shows a pearl braid that opens with the

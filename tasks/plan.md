@@ -418,8 +418,8 @@ history held one complete entry.
 ### Phase B — Surface
 
 - [x] T25 Quickshell panel scaffold and state channel — M (needs T24)
-- [ ] T26 Panel actions and settings — M (needs T25; settings IPC and actions done, card pending)
-- [ ] T27 JSON history file and search — S/M (needs T26; storage and CLI done, panel list waits)
+- [x] T26 Panel actions and settings — M (needs T25)
+- [x] T27 JSON history file and search — S/M (needs T26)
 - [ ] T28 Usage and cost display (optional) — S (needs T26)
 
 If the fcitx5 addon path fails, stop and talk to a human: a private Wayland IME

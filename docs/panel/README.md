@@ -10,9 +10,16 @@ by hand.
   Omarchy bar, in idle, recording and error.
 - `dark-*.png` and `light-*.png`: the same states one file at a time.
 - `tooltip-en.png`, `tooltip-da.png`, `tooltip-ar.png`: the widget's tooltip,
-  read from the `tooltip` property of the real component. The bar widget is a
-  glyph, so the tooltip is the only surface with translated text; the Arabic
-  image also shows right-aligned, shaped RTL text.
+  read from the `tooltip` property of the real component. The bar itself is a
+  glyph; the tooltip and the card behind it carry the translated text, and the
+  Arabic image also shows right-aligned, shaped RTL text.
+
+The card (the keyboard panel the icon opens) has no image here: it is checked
+on a live shell because it is a keyboard panel rather than a bar cell. On
+2026-12-11 it was opened with `omarchy-shell scribe.panel open`, its search
+line typed into with `wtype` (after `scribe.panel focused` answered `yes`), and
+the history list, the two-step Clear and the Settings header were clicked and
+photographed on the running desktop.
 
 ## How they were rendered
 

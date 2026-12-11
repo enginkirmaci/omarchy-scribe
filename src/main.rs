@@ -32,7 +32,7 @@ fn main() -> ExitCode {
                  \x20      scribe settings [--json] | settings set <key> <value> ...\n\
                  \x20      scribe history search <text> [--json]\n\
                  \x20      scribe history clear --yes\n\
-                 \x20      scribe copy-last | paste-last\n\
+                 \x20      scribe copy-last|paste-last [--id <entry>]\n\
                  \x20      scribe transcribe --file <wav> [--mode batch|realtime]\n\
                  \x20             [--json] [--events] [--pace realtime|none]\n\n\
                  Dictation commands talk to the running daemon over its local socket.",
@@ -62,8 +62,8 @@ fn main() -> ExitCode {
         Some("config") => config_command(args),
         Some("history") => history_command(args),
         Some("settings") => settings_command(args),
-        Some("copy-last") => last_transcript_command(false),
-        Some("paste-last") => last_transcript_command(true),
+        Some("copy-last") => last_transcript_command(false, args),
+        Some("paste-last") => last_transcript_command(true, args),
         Some("transcribe") => transcribe_command(args),
         Some(other) => {
             eprintln!("scribe: unknown argument `{other}`");
@@ -404,11 +404,32 @@ Keys: model, language, commit, vad_silence_threshold_secs, inject, osd, tones.";
 /// The daemon validates, writes `config.toml` atomically (keeping comments)
 /// and restarts itself so the change applies. A rejected value leaves both the
 /// file and the running daemon untouched.
-/// `scribe copy-last` / `scribe paste-last`: the newest history entry, copied
-/// or pasted once. This is the panel's action path and a recovery tool when a
-/// session's text did not land.
-fn last_transcript_command(paste: bool) -> ExitCode {
+/// `scribe copy-last` / `scribe paste-last [--id <entry>]`: one history entry
+/// copied or pasted once. Without `--id` it is the newest one. This is the
+/// panel's action path and a recovery tool when a session's text did not land.
+fn last_transcript_command(paste: bool, mut args: impl Iterator<Item = String>) -> ExitCode {
     use scribe::inject::{OmarchyPaste, PasteSink};
+
+    let mut id: Option<String> = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--id" => match args.next() {
+                Some(value) if !value.trim().is_empty() => id = Some(value),
+                _ => {
+                    eprintln!("scribe: --id needs an entry id from `scribe history --json`");
+                    return ExitCode::from(2);
+                }
+            },
+            other => {
+                eprintln!("scribe: unknown argument `{other}`");
+                eprintln!(
+                    "Usage: scribe {} [--id <entry>]",
+                    if paste { "paste-last" } else { "copy-last" }
+                );
+                return ExitCode::from(2);
+            }
+        }
+    }
 
     let env = Env::from_process();
     let paths = match Paths::discover(&env) {
@@ -423,10 +444,28 @@ fn last_transcript_command(paste: bool) -> ExitCode {
     for warning in warnings {
         eprintln!("scribe: {warning}");
     }
-    let Some(entry) = history.entries().last() else {
+    let entry = match id.as_deref() {
+        None => history.entries().last(),
+        Some(id) => match history.entries().iter().rev().find(|entry| entry.id == id) {
+            Some(entry) => Some(entry),
+            None => {
+                eprintln!("scribe: no history entry with id `{id}`");
+                return ExitCode::FAILURE;
+            }
+        },
+    };
+    let Some(entry) = entry else {
         eprintln!("scribe: no transcript in the history yet");
         return ExitCode::FAILURE;
     };
+    if entry.text.trim().is_empty() {
+        eprintln!(
+            "scribe: history entry `{}` has no text to {}",
+            entry.id,
+            if paste { "paste" } else { "copy" }
+        );
+        return ExitCode::FAILURE;
+    }
     let runtime = match current_runtime() {
         Ok(runtime) => runtime,
         Err(error) => {

@@ -14,6 +14,16 @@ struct Env {
 
 impl Env {
     fn new(entry_text: Option<&str>) -> Self {
+        let entries: Vec<(&str, &str)> = match entry_text {
+            Some(text) => vec![("1", text)],
+            None => Vec::new(),
+        };
+        Self::with_entries(&entries)
+    }
+
+    /// One history file holding `(id, text)` entries in the order given, so
+    /// `--id` can reach past the newest one.
+    fn with_entries(entries: &[(&str, &str)]) -> Self {
         let dir = TempDir::new().unwrap();
         let root = dir.path().to_path_buf();
         for name in ["home", "data", "config", "run", "bin"] {
@@ -21,14 +31,23 @@ impl Env {
         }
         let history = root.join("data/omarchy-scribe/history.json");
         fs::create_dir_all(history.parent().unwrap()).unwrap();
-        let entries = match entry_text {
-            Some(text) => format!(
-                r#"[{{"id":"1","started_at":1,"ended_at":2,"model":"m","language":"tr","text":{},"duration_ms":1000}}]"#,
-                serde_json::to_string(text).unwrap()
-            ),
-            None => "[]".to_string(),
-        };
-        fs::write(&history, format!(r#"{{"version":1,"entries":{entries}}}"#)).unwrap();
+        let rendered: Vec<String> = entries
+            .iter()
+            .enumerate()
+            .map(|(index, (id, text))| {
+                format!(
+                    r#"{{"id":"{id}","started_at":{},"ended_at":{},"model":"m","language":"tr","text":{},"duration_ms":1000}}"#,
+                    index + 1,
+                    index + 2,
+                    serde_json::to_string(text).unwrap()
+                )
+            })
+            .collect();
+        fs::write(
+            &history,
+            format!(r#"{{"version":1,"entries":[{}]}}"#, rendered.join(",")),
+        )
+        .unwrap();
         Self { _dir: dir, root }
     }
 
@@ -97,4 +116,51 @@ fn an_empty_history_says_so_and_exits_non_zero() {
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("no transcript"), "{stderr}");
+}
+
+#[test]
+fn an_id_selects_an_older_entry_instead_of_the_newest() {
+    let env = Env::with_entries(&[("old", "birinci"), ("new", "ikinci")]);
+    env.install(
+        "omarchy-clipboard-paste-text",
+        &format!(
+            "printf '%s\\n' \"$*\" >> {}",
+            env.root.join("paste").display()
+        ),
+    );
+    env.install(
+        "wl-copy",
+        &format!("/bin/cat > {}", env.root.join("clip").display()),
+    );
+
+    let output = env.run(&["paste-last", "--id", "old"]);
+    assert!(output.status.success(), "{output:?}");
+    let log = env.log("paste");
+    assert!(log.contains("birinci"), "{log}");
+    assert!(!log.contains("ikinci"), "{log}");
+
+    let output = env.run(&["copy-last", "--id", "new"]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(env.log("clip"), "ikinci");
+}
+
+#[test]
+fn an_unknown_id_names_the_id_and_exits_non_zero() {
+    let env = Env::new(Some("merhaba"));
+    let output = env.run(&["paste-last", "--id", "yok"]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("no history entry with id `yok`"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_missing_id_value_is_a_usage_error() {
+    let env = Env::new(Some("merhaba"));
+    let output = env.run(&["copy-last", "--id"]);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--id needs an entry id"), "{stderr}");
 }

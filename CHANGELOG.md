@@ -11,6 +11,13 @@
   settings (injection, commit, model, language, silence threshold, on-screen
   card, tones) and the daemon's answer or error; choices cycle so the card is
   one surface.
+- The card lists the dictation history under a search line: typing filters in
+  memory with Turkish `İ/ı` folded both ways, Up/Down move the cursor, Return
+  or a click pastes that entry, and Clear asks once ("This removes N entries.")
+  before it empties the file. The card is a keyboard panel now, so the search
+  line takes the keyboard when it opens and Escape closes it; the settings
+  moved behind a Settings header. `copy-last` and `paste-last` take
+  `--id <entry>` to act on a chosen history entry.
 - Phase B settings: `scribe settings [--json]` and `settings set <key> <value>`
   over the daemon socket, validated against the documented values and written
   atomically with `toml_edit` so comments survive; a saved change restarts the

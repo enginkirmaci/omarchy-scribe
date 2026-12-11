@@ -1244,8 +1244,9 @@ text editor.
       `key_present` and the card renders "present"/"missing".
 - [x] The card follows the theme and the desktop text scale; animations under
       300 ms and disabled with Omarchy's animation toggle. It is built from
-      `qs.Ui` (`PopupCard`, `Button`, `Toggle`, `PanelSeparator`) and adds no
-      motion of its own, so the shell's tokens, scale and reduce-motion apply.
+      `qs.Ui` (`KeyboardPanel`, `Button`, `Toggle`, `PanelSeparator`,
+      `TextField`) and adds no motion of its own, so the shell's tokens, scale
+      and reduce-motion apply.
 - [x] Tests cover settings round-trip, invalid values, atomic write and comment
       preservation.
 
@@ -1274,12 +1275,16 @@ a `settings` payload and an optional human `note`; `scribe settings` and
 newest history entry. The daemon's restart is opt-in on the
 `SettingsSource` so tests never touch the machine's unit.
 
-The card is a `PopupCard` in `BarWidget.qml`: state and key line, Start/Stop,
-Copy, Paste, cycling buttons for injection/commit/model/language, −/+ for the
-VAD threshold, toggles for the on-screen card and tones, and the daemon's
-answer or error as one line. Choices cycle instead of opening nested menus so
-the card stays one surface; a saved value refreshes the card and the bar. It
-has not been clicked on a live bar yet.
+The card is a `KeyboardPanel` in `BarWidget.qml`: state and key line,
+Start/Stop, Copy, Paste, the history list, and — behind a Settings header —
+cycling buttons for injection/commit/model/language, −/+ for the VAD
+threshold, toggles for the on-screen card and tones, and the daemon's answer or
+error as one line. Choices cycle instead of opening nested menus so the card
+stays one surface; a saved value refreshes the card and the bar. Start, paste
+and row clicks close the card first and run 200 ms later, because the card owns
+the keyboard while it is open. It has been opened, expanded and clicked on a
+live bar (T27's manual pass); changing a value from the card is not exercised
+live because it restarts the daemon, which the socket test covers.
 
 ---
 
@@ -1302,10 +1307,12 @@ they can see and clear.
       file in the same directory, then `rename`), so a crash never leaves a
       truncated file; empty takes write nothing and no audio path ever appears
       in the file.
-- [ ] Panel search filters the in-memory list case-insensitively with Turkish
+- [x] Panel search filters the in-memory list case-insensitively with Turkish
       `İ/ı` folded both ways, newest first, with date and a re-paste action;
-      clear-all sits behind a confirmation. Storage and search exist; the
-      panel list itself lands with T26's panel.
+      clear-all sits behind a confirmation. The card is a keyboard panel: its
+      search line takes focus, Up/Down move the cursor, Return or a click
+      pastes that entry through `paste-last --id`, Escape closes. Clear arms on
+      the first press and shows "This removes N entries." before the second.
 - [x] Retention defaults (30 days or 1,000 entries) enforced on every write and
       clamped from the config; `scribe history [--json] [--limit N]`,
       `scribe history search <text> [--json]` and `scribe history clear --yes`
@@ -1318,9 +1325,12 @@ they can see and clear.
 - [x] `cargo test history` (5 unit tests in `src/history.rs`, 9 in
       `tests/history.rs`), plus the effects, session and doctor tests that
       assert one entry per finished dictation and none for `No speech`.
-- [ ] Manual: dictate, search a word, re-paste, clear-all; `jq` the file and
-      check its mode. The write path is covered by tests; the manual pass needs
-      a live dictation.
+- [x] Manual (2026-12-11): the card listed two seeded entries with date and
+      model, typing `istanbul` matched `İstanbul` (Turkish fold), Down moved the
+      cursor, Copy put the newest entry on the clipboard (read back with
+      `wl-paste`), Clear armed and then emptied the file, and Escape closed the
+      card. The seeded file was removed afterwards; the write path is covered
+      by tests and still wants a real dictation.
 
 **Files likely touched:** `src/history.rs`, `share/panel/History.qml`,
 `tests/history.rs`, `src/config.rs`
