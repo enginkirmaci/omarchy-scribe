@@ -29,10 +29,14 @@ list are in [tasks/plan.md](tasks/plan.md) and [tasks/todo.md](tasks/todo.md);
 - **Omarchy integration.** It is an `omarchy-dictation` backend, so the stock
   Alt + Space and Right Alt bindings work, and it has a user systemd unit,
   OSD states, tones and a `doctor`.
-- **A bar widget (preview).** A small microphone/loading/error mark shows the
-  current phase and the last transcript in its tooltip. The daemon pushes
-  state; the widget falls back to one status read on load and every 15 s so a
-  dead daemon becomes "not running" instead of stale text.
+- **A bar widget and its card.** A small microphone/loading/error mark shows
+  the current phase and the last transcript in its tooltip. Click it for a
+  card with Start/Stop, Copy and Paste, and the seven settings (injection,
+  commit, model, language, silence threshold, on-screen card, tones); each
+  change goes through the daemon, which validates it, rewrites the config and
+  restarts to apply it. The daemon pushes state; the widget falls back to one
+  status read on load and every 15 s so a dead daemon becomes "not running"
+  instead of stale text.
 - **An animated HUD.** The same plugin draws the dictation card itself: the
   microphone becomes a pearl braid that follows the voice, with the partial
   tail, transcribing, done and error states in the stock OSD's colours and

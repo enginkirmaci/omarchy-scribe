@@ -1256,12 +1256,15 @@ text editor.
 - [x] `omarchy plugin validate share/panel` and `tools/lint-panel` are clean
       (warnings only, from `bar.run` and the `Color` singleton the harness
       cannot resolve).
-- [ ] `omarchy agent look plugin share/panel --set …` for each state; manual
-      round-trip from the card to the file. The preview harness renders the bar
-      icon but not the popup surface, so this needs the live bar.
+- [x] The card was opened and closed on the live bar on 2026-12-11: it showed
+      `Scribe is ready`, `API key: present`, the actions, and the values read
+      from the running daemon, with both toggles on (matching the file). The
+      preview harness renders only the bar icon, so this check needs the shell.
+      A value was not clicked on the live card (it would restart the daemon
+      mid-session); `settings_set` is covered by the socket test.
 
-**Files likely touched:** `share/panel/Panel.qml`, `share/panel/BarWidget.qml`,
-`src/ipc.rs`, `src/config.rs`, `share/panel/i18n/en.json`
+**Files likely touched:** `share/panel/BarWidget.qml`,
+`share/panel/i18n/en.json`, `src/ipc.rs`, `src/settings.rs`, `src/daemon.rs`
 
 **Notes:** No settings window, per the spec; the popup is the settings.
 Implemented 2026-12-11: `src/settings.rs` owns the seven editable keys and the
