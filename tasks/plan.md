@@ -487,12 +487,29 @@ decision for Phase B, not a rescue path for Phase A.
 
 ### Checkpoint G — after T28 (Phase B)
 
-- [ ] Panel state, re-paste, settings and history work; the panel shows
+- [x] Panel state, re-paste, settings and history work; the panel shows
       "daemon not running" instead of stale state.
+      Live on 2026-12-11: the card showed `Scribe is ready` from the daemon's
+      push, a dead daemon renders the dimmed mic and `scribe.panel` answers
+      `not running`; Copy put the newest entry on the clipboard (`wl-paste`
+      read it back), `--id` pasted an older one, typing `istanbul` matched
+      `İstanbul`, Clear emptied the file behind a confirmation, Escape closed,
+      and the settings showed the running daemon's values. See T26/T27.
 - [ ] Plugin validated, looked at in a light theme, a dark theme, Danish and a
       right-to-left language; no markup injection path.
-- [ ] History retention and clear-all documented and tested; audio is not
+      Done: `omarchy plugin validate` and `tools/lint-panel` are clean; the bar
+      widget and its tooltip were rendered in the dark theme, Flexoki Light,
+      Danish and Arabic (T25's images), and the card was looked at live in the
+      active dark theme (T27). Every sink is `Text.PlainText` and the card has
+      no rich-text path. Still open: the card itself (not the widget) in a
+      light theme and in RTL, which needs a theme switch and a shell restart on
+      the owner's desktop.
+- [x] History retention and clear-all documented and tested; audio is not
       stored by default.
+      `docs/configuration.md` and `docs/privacy.md` document the 30-day /
+      1,000-entry defaults, `history = false`, and that entries hold text only;
+      the retention, clear and no-audio-path cases are covered by
+      `cargo test history` and the doctor check.
 
 ## Repository layout
 
